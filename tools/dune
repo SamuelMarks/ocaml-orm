@@ -1,0 +1,20 @@
+(library
+ (name ocaml_orm_tools)
+ (modules check_doc_coverage check_coverage check_no_unsafe update_shields)
+ (instrumentation
+  (backend bisect_ppx_ng)))
+
+(executables
+ (names
+  check_doc_coverage_cli
+  check_coverage_cli
+  check_no_unsafe_cli
+  update_shields_cli)
+ (modules
+  check_doc_coverage_cli
+  check_coverage_cli
+  check_no_unsafe_cli
+  update_shields_cli)
+ (libraries ocaml_orm_tools)
+ (instrumentation
+  (backend bisect_ppx_ng)))

@@ -1,0 +1,40 @@
+# Doxygen configuration for ocaml-orm ISO C89 FFI facade (100% doc coverage)
+
+PROJECT_NAME           = "ocaml-orm C89 FFI Facade"
+PROJECT_NUMBER         = "0.1.0"
+PROJECT_BRIEF          = "ISO C89 FFI facade exporting c-orm to OCaml 5.5 via cdd-c"
+OUTPUT_DIRECTORY       = @PROJECT_BINARY_DIR@/doxygen
+
+OPTIMIZE_OUTPUT_FOR_C  = YES
+TYPEDEF_HIDES_STRUCT   = NO
+EXTRACT_ALL            = NO
+EXTRACT_PRIVATE        = YES
+EXTRACT_STATIC         = YES
+EXTRACT_LOCAL_CLASSES  = YES
+
+INPUT                  = @PROJECT_SOURCE_DIR@/include \
+                         @PROJECT_SOURCE_DIR@/src/c
+FILE_PATTERNS          = *.h *.c
+RECURSIVE              = YES
+
+ENABLE_PREPROCESSING   = YES
+MACRO_EXPANSION        = YES
+EXPAND_ONLY_PREDEF     = YES
+PREDEFINED             = OCAML_ORM_EXPORT= \
+                         OCAML_ORM_NO_DISCARD= \
+                         C_ORM_TEST_ALLOCATOR=1
+
+ALIASES                = "module=\par Module:^^" \
+                         "blocking=\par Runtime Concurrency:^^Releases the OCaml 5 domain lock during execution."
+
+QUIET                  = YES
+WARNINGS               = YES
+WARN_IF_UNDOCUMENTED   = YES
+WARN_IF_DOC_ERROR      = YES
+WARN_IF_INCOMPLETE_DOC = YES
+WARN_NO_PARAMDOC       = YES
+WARN_AS_ERROR          = YES
+
+GENERATE_HTML          = YES
+GENERATE_LATEX         = NO
+GENERATE_XML           = NO

@@ -1,0 +1,4 @@
+profile = default
+parse-docstrings = false
+wrap-comments = false
+margin = 100

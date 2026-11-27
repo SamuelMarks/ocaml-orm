@@ -1,0 +1,15 @@
+(library
+ (name ocaml_orm_cli)
+ (modules cli_args cli_runner)
+ (libraries ocaml_orm)
+ (instrumentation
+  (backend bisect_ppx_ng)))
+
+(executable
+ (name main)
+ (public_name ocaml-orm)
+ (package ocaml-orm)
+ (modules main)
+ (libraries ocaml_orm ocaml_orm_cli)
+ (instrumentation
+  (backend bisect_ppx_ng)))

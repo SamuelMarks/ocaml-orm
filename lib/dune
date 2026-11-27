@@ -1,0 +1,36 @@
+(copy_files raw/raw_ffi.ml)
+
+(copy_files raw/raw_ffi.mli)
+
+(copy_files ../src/generated/ocaml_orm_c_stubs.c)
+
+(copy_files ../include/*.h)
+
+(rule
+ (targets c_library_flags.sexp)
+ (deps
+  ../build/lib/libocaml_orm_c.a
+  ../build/lib/libc-orm.a
+  ../build/lib/libparson.a
+  ../build/lib/libc_cdd.a
+  ../build/lib/libcfs.a
+  ../build/lib/libc89stringutils.a
+  ../build/lib/libc_str_span.a)
+ (action
+  (with-stdout-to
+   c_library_flags.sexp
+   (bash
+    "printf '(\"-L%s\" -locaml_orm_c -lc-orm -lparson -lc_cdd -lcfs -lc89stringutils -lc_str_span -lsqlite3 -lm)\\n' \"$(cd %{project_root}/build/lib && pwd)\""))))
+
+(library
+ (name ocaml_orm)
+ (public_name ocaml-orm)
+ (foreign_stubs
+  (language c)
+  (names ocaml_orm_c_stubs)
+  (flags
+   (:standard -std=c11 -I.)))
+ (c_library_flags
+  (:include c_library_flags.sexp))
+ (instrumentation
+  (backend bisect_ppx_ng)))

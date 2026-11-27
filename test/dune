@@ -1,0 +1,82 @@
+(library
+ (name ocaml_orm_test_support)
+ (modules test_runner))
+
+(test
+ (name test_quality_tools)
+ (modules test_quality_tools)
+ (deps
+  ../tools/check_doc_coverage_cli.exe
+  ../tools/check_coverage_cli.exe
+  ../tools/check_no_unsafe_cli.exe
+  ../tools/update_shields_cli.exe
+  (source_tree ../lib)
+  (source_tree ../lib_ctypes)
+  (source_tree ../bin)
+  (source_tree ../tools))
+ (libraries ocaml_orm_test_support ocaml_orm_tools unix))
+
+(test
+ (name test_error_and_value)
+ (modules test_error_and_value)
+ (libraries ocaml_orm ocaml_orm_test_support))
+
+(test
+ (name test_db_pool_tx)
+ (modules test_db_pool_tx)
+ (libraries ocaml_orm ocaml_orm_test_support))
+
+(test
+ (name test_stmt_and_cursor)
+ (modules test_stmt_and_cursor)
+ (modes byte_complete exe)
+ (libraries ocaml_orm ocaml_orm_test_support))
+
+(test
+ (name test_schema_repo_and_class)
+ (modules test_schema_repo_and_class)
+ (libraries ocaml_orm ocaml_orm_test_support))
+
+(test
+ (name test_ast_and_abstract)
+ (modules test_ast_and_abstract)
+ (libraries ocaml_orm ocaml_orm_test_support))
+
+(test
+ (name test_decimal_ebcdic_copybook)
+ (modules test_decimal_ebcdic_copybook)
+ (libraries ocaml_orm ocaml_orm_test_support unix))
+
+(test
+ (name test_migrations_sharding_ent)
+ (modules test_migrations_sharding_ent)
+ (libraries ocaml_orm ocaml_orm_test_support unix))
+
+(test
+ (name test_effects)
+ (modules test_effects)
+ (libraries ocaml_orm ocaml_orm_test_support))
+
+(test
+ (name test_multicore_domains_and_gc)
+ (modules test_multicore_domains_and_gc)
+ (libraries ocaml_orm ocaml_orm_test_support unix))
+
+(test
+ (name test_ctypes_parity)
+ (modules test_ctypes_parity)
+ (build_if %{lib-available:ctypes.foreign})
+ (libraries ocaml_orm ocaml_orm_ctypes ocaml_orm_test_support unix))
+
+(test
+ (name test_codegen_and_cli)
+ (modules test_codegen_and_cli)
+ (deps
+  ../bin/main.exe
+  (alias ../lib/all))
+ (libraries
+  ocaml_orm
+  ocaml_orm_cli
+  ocaml_orm_tools
+  ocaml_orm_test_support
+  unix))

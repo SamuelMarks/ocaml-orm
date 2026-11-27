@@ -1,0 +1,46 @@
+# OCaml & Dune build/opam artifacts
+_build/
+_opam/
+*.install
+*.merlin
+.ocamlformat-ignore
+
+# Coverage & profiling artifacts
+_coverage/
+*.coverage
+coverage.xml
+coverage.summary
+*.gcda
+*.gcno
+*.gcov
+*.profraw
+*.profdata
+
+# C / CMake build artifacts
+build/
+build_*/
+cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+CTestTestfile.cmake
+Testing/
+compile_commands.json
+*.o
+*.obj
+*.a
+*.lib
+*.so
+*.dylib
+*.dll
+*.exe
+*.dSYM/
+
+# Generated docs & temporary test DBs
+docs/html/
+docs/xml/
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+.DS_Store

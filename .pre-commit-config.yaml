@@ -1,0 +1,138 @@
+# Self-contained offline pre-commit quality gates for ocaml-orm.
+# Never invokes `git push`.
+
+repos:
+  - repo: local
+    hooks:
+      - id: check-merge-conflict
+        name: Check for unresolved Git merge conflict markers
+        language: system
+        always_run: true
+        pass_filenames: false
+        entry: >-
+          python3 -c 'import os, re, sys;
+          skip = {".git", "_build", "_opam", "build", "build_cov", "build_asan", "_coverage"};
+          pat = re.compile(rb"^(<<<<<<< |=======\r?$|>>>>>>> )", re.M);
+          bad = [];
+          [bad.append(os.path.join(r, f))
+          for r, ds, fs in os.walk(".")
+          if ds.__setitem__(slice(None), [d for d in ds if d not in skip and not d.startswith("build_")]) is None
+          for f in sorted(fs)
+          if not f.endswith((".a", ".o", ".so", ".dylib", ".exe", ".coverage", ".gcda", ".gcno"))
+          and pat.search(open(os.path.join(r, f), "rb").read())];
+          sys.exit("Merge conflict markers in: " + ", ".join(bad) if bad else 0)'
+
+      - id: trailing-whitespace
+        name: Verify zero trailing whitespace in source and docs
+        language: system
+        always_run: true
+        pass_filenames: false
+        entry: >-
+          python3 -c 'import os, sys;
+          skip = {".git", "_build", "_opam", "build", "build_cov", "build_asan", "_coverage", "src/generated", "lib/raw", "lib_ctypes", "ffi"};
+          exts = (".c", ".h", ".ml", ".mli", ".md", ".py", ".sh", ".yaml", ".yml", ".in");
+          bad = [];
+          [bad.append(f"{p}:{i+1}")
+          for r, ds, fs in os.walk(".")
+          if ds.__setitem__(slice(None), [d for d in ds if d not in skip and not d.startswith("build_")]) is None
+          for fn in sorted(fs)
+          for p in [os.path.relpath(os.path.join(r, fn), ".")]
+          if (p.endswith(exts) or fn in ("Makefile", "dune", "dune-project"))
+          and not any(p.startswith(s + "/") for s in skip)
+          for i, ln in enumerate(open(p, "r", encoding="utf-8").read().splitlines())
+          if ln.endswith((" ", "\t"))];
+          sys.exit("Trailing whitespace:\n" + "\n".join(bad[:25]) if bad else 0)'
+
+      - id: end-of-file-fixer
+        name: Verify single trailing newline at EOF
+        language: system
+        always_run: true
+        pass_filenames: false
+        entry: >-
+          python3 -c 'import os, sys;
+          skip = {".git", "_build", "_opam", "build", "build_cov", "build_asan", "_coverage", "src/generated", "lib/raw", "lib_ctypes", "ffi"};
+          exts = (".c", ".h", ".ml", ".mli", ".md", ".py", ".sh", ".yaml", ".yml", ".in");
+          bad = [];
+          [bad.append(p)
+          for r, ds, fs in os.walk(".")
+          if ds.__setitem__(slice(None), [d for d in ds if d not in skip and not d.startswith("build_")]) is None
+          for fn in sorted(fs)
+          for p in [os.path.relpath(os.path.join(r, fn), ".")]
+          if (p.endswith(exts) or fn in ("Makefile", "dune", "dune-project"))
+          and not any(p.startswith(s + "/") for s in skip)
+          for data in [open(p, "rb").read()]
+          if len(data) > 0 and (not data.endswith(b"\n") or data.endswith(b"\n\n"))];
+          sys.exit("EOF newline violation in: " + ", ".join(bad) if bad else 0)'
+
+      - id: forbid-git-push-in-scripts
+        name: Forbid git push in Makefile and automation scripts
+        language: system
+        always_run: true
+        pass_filenames: false
+        entry: >-
+          python3 -c 'import glob, re, sys;
+          targets = ["Makefile", "make.bat"] + sorted(glob.glob("scripts/*"));
+          bad = [];
+          [bad.append(f"{p}:{i+1}")
+          for p in targets
+          for i, ln in enumerate(open(p, "r", encoding="utf-8").read().splitlines())
+          if not ln.lstrip().startswith(("#", "REM ", "::"))
+          and re.search(r"\bgit\s+push\b", ln)];
+          sys.exit("Forbidden git push found in: " + ", ".join(bad) if bad else 0)'
+
+      - id: c-fmt-and-cppcheck
+        name: ISO C89 clang-format and cppcheck static analysis
+        language: system
+        always_run: true
+        pass_filenames: false
+        entry: >-
+          sh -c 'clang-format --dry-run --Werror include/*.h src/c/*.h src/c/*.c &&
+          if command -v cppcheck >/dev/null 2>&1; then
+          cppcheck --error-exitcode=1 --enable=warning,performance,portability --suppress=missingIncludeSystem -I include -I src/c include src/c;
+          fi'
+
+      - id: check-cdd-bindings-drift
+        name: Verify zero FFI binding drift via cdd-c
+        language: system
+        always_run: true
+        pass_filenames: false
+        entry: ./scripts/generate_bindings.sh --check
+
+      - id: c-build-test-asan-cov-doc
+        name: ISO C89 build, CTest, ASan+UBSan, 100% gcovr coverage, Doxygen & enum check
+        language: system
+        always_run: true
+        pass_filenames: false
+        entry: >-
+          sh -c 'make test-c &&
+          cmake -S . -B build_asan -DCMAKE_BUILD_TYPE=Debug -DOCAML_ORM_ENABLE_ASAN=ON &&
+          cmake --build build_asan -j8 &&
+          ctest --test-dir build_asan --output-on-failure &&
+          rm -rf build_asan &&
+          make coverage-c &&
+          if command -v doxygen >/dev/null 2>&1; then
+          sed "s|@PROJECT_SOURCE_DIR@|$PWD|g; s|@PROJECT_BINARY_DIR@|$PWD/build|g" Doxyfile.in > build/Doxyfile &&
+          doxygen build/Doxyfile;
+          fi &&
+          python3 scripts/check_enum_returns_clang.py include src/c -p build'
+
+      - id: ocaml-fmt-lint-doc-unsafe
+        name: OCaml 5.5 format, opam lint, fatal odoc, 100% doc coverage & no-unsafe audit
+        language: system
+        always_run: true
+        pass_filenames: false
+        entry: >-
+          sh -c 'make fmt-check &&
+          opam exec --root="$PWD/_opam/opam-root" --switch="default" -- opam lint ocaml-orm.opam &&
+          opam exec --root="$PWD/_opam/opam-root" --switch="default" -- dune build @doc &&
+          opam exec --root="$PWD/_opam/opam-root" --switch="default" -- dune exec tools/check_doc_coverage_cli.exe -- lib lib_ctypes bin tools test &&
+          opam exec --root="$PWD/_opam/opam-root" --switch="default" -- dune exec tools/check_no_unsafe_cli.exe -- lib lib_ctypes bin tools test'
+
+      - id: ocaml-coverage-and-shields
+        name: OCaml 5.5 100% bisect_ppx_ng coverage & README shields verification
+        language: system
+        always_run: true
+        pass_filenames: false
+        entry: >-
+          sh -c 'make shields &&
+          opam exec --root="$PWD/_opam/opam-root" --switch="default" -- dune exec tools/update_shields_cli.exe -- --readme README.md --doc-dirs lib,lib_ctypes,bin,tools --coverage-summary coverage.summary --coverage-xml coverage.xml --check'

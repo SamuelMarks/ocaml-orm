@@ -1,0 +1,12 @@
+(library
+ (name ocaml_orm_ctypes)
+ (public_name ocaml-orm.ctypes)
+ (optional)
+ (foreign_stubs
+  (language c)
+  (names ocaml_orm_ctypes_stubs)
+  (flags
+   (:standard -std=c11)))
+ (libraries ocaml_orm ctypes ctypes.foreign)
+ (instrumentation
+  (backend bisect_ppx_ng)))
