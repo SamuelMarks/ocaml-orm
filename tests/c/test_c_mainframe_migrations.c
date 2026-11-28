@@ -105,8 +105,7 @@ static int test_decimal_and_ebcdic(void) {
     T_ERR(OCAML_ORM_ERROR_NULL_POINTER, ocaml_orm_dec_sub(&a, &b, NULL));
     T_ERR(OCAML_ORM_ERROR_DECIMAL_SYNTAX, ocaml_orm_dec_sub(&bad_p, &b, &r));
     T_ERR(OCAML_ORM_ERROR_DECIMAL_SYNTAX, ocaml_orm_dec_sub(&a, &bad_p, &r));
-    T_ERR(OCAML_ORM_ERROR_DECIMAL_OVERFLOW,
-          ocaml_orm_dec_sub(&max_d, &b, &r));
+    T_ERR(OCAML_ORM_ERROR_DECIMAL_OVERFLOW, ocaml_orm_dec_sub(&max_d, &b, &r));
 
     T_ERR(OCAML_ORM_ERROR_NULL_POINTER,
           ocaml_orm_dec_mul(NULL, &b, 2, OCAML_ORM_ROUND_HALF_UP, &r));
@@ -270,15 +269,15 @@ static int test_decimal_and_ebcdic(void) {
     T_ERR(OCAML_ORM_ERROR_NULL_POINTER,
           ocaml_orm_format_alpha(NULL, 4u, OCAML_ORM_CP_IBM037, 0, 0, &buf,
                                  &len));
-    T_ERR(OCAML_ORM_ERROR_NULL_POINTER,
-          ocaml_orm_format_alpha("A", 4u, OCAML_ORM_CP_IBM037, 0, 0, NULL,
-                                 &len));
-    T_ERR(OCAML_ORM_ERROR_NULL_POINTER,
-          ocaml_orm_format_alpha("A", 4u, OCAML_ORM_CP_IBM037, 0, 0, &buf,
-                                 NULL));
-    T_ERR(OCAML_ORM_ERROR_VALIDATION,
-          ocaml_orm_format_alpha("A", 0u, OCAML_ORM_CP_IBM037, 0, 0, &buf,
-                                 &len));
+    T_ERR(
+        OCAML_ORM_ERROR_NULL_POINTER,
+        ocaml_orm_format_alpha("A", 4u, OCAML_ORM_CP_IBM037, 0, 0, NULL, &len));
+    T_ERR(
+        OCAML_ORM_ERROR_NULL_POINTER,
+        ocaml_orm_format_alpha("A", 4u, OCAML_ORM_CP_IBM037, 0, 0, &buf, NULL));
+    T_ERR(
+        OCAML_ORM_ERROR_VALIDATION,
+        ocaml_orm_format_alpha("A", 0u, OCAML_ORM_CP_IBM037, 0, 0, &buf, &len));
     T_ERR(OCAML_ORM_ERROR_CODEPAGE,
           ocaml_orm_format_alpha("A", 4u, (ocaml_orm_codepage_t)99, 0, 0, &buf,
                                  &len));
@@ -289,9 +288,9 @@ static int test_decimal_and_ebcdic(void) {
           ocaml_orm_extract_alpha(NULL, 4u, OCAML_ORM_CP_IBM037, 1, &str));
     T_ERR(OCAML_ORM_ERROR_NULL_POINTER,
           ocaml_orm_extract_alpha(bad_c3, 2u, OCAML_ORM_CP_IBM037, 1, NULL));
-    T_ERR(OCAML_ORM_ERROR_CODEPAGE,
-          ocaml_orm_extract_alpha(bad_c3, 2u, (ocaml_orm_codepage_t)99, 1,
-                                  &str));
+    T_ERR(
+        OCAML_ORM_ERROR_CODEPAGE,
+        ocaml_orm_extract_alpha(bad_c3, 2u, (ocaml_orm_codepage_t)99, 1, &str));
 
     T_ERR(OCAML_ORM_ERROR_NULL_POINTER,
           ocaml_orm_utf8_to_utf16(NULL, 2u, 1, &buf, &len));
@@ -358,12 +357,12 @@ static int test_decimal_and_ebcdic(void) {
     T_OK(ocaml_orm_free_ptr(buf));
     T_OK(ocaml_orm_free_ptr(str));
   }
-  T_ERR(OCAML_ORM_ERROR_CODEPAGE,
-        ocaml_orm_utf8_to_ebcdic((ocaml_orm_codepage_t)99, "A", 1u, &buf,
-                                 &len));
+  T_ERR(
+      OCAML_ORM_ERROR_CODEPAGE,
+      ocaml_orm_utf8_to_ebcdic((ocaml_orm_codepage_t)99, "A", 1u, &buf, &len));
 
-  T_OK(ocaml_orm_format_alpha("ABC", 6u, OCAML_ORM_CP_IBM037, 0, 0, &buf,
-                              &len));
+  T_OK(
+      ocaml_orm_format_alpha("ABC", 6u, OCAML_ORM_CP_IBM037, 0, 0, &buf, &len));
   T_ASSERT(len == 6u && buf[5] == 0x40u);
   T_OK(ocaml_orm_extract_alpha(buf, 6u, OCAML_ORM_CP_IBM037, 1, &str));
   T_ASSERT(strcmp(str, "ABC") == 0);
@@ -394,17 +393,15 @@ static int test_decimal_and_ebcdic(void) {
  * @return 0 on success, 1 on failure.
  */
 static int test_copybook_and_crud(void) {
-  static const char *cpy_src =
-      "01 ACCT-REC.\n"
-      "   05 ACCT-ID PIC 9(9) COMP.\n"
-      "   05 ACCT-STATUS PIC X(1).\n"
-      "      88 STATUS-OPEN VALUE 'O'.\n"
-      "      88 STATUS-CLOSED VALUE 'C'.\n"
-      "   05 ACCT-BAL PIC S9(7)V99 COMP-3.\n";
-  static const char *cpy_str_pk =
-      "01 CODE-REC.\n"
-      "   05 CODE-KEY PIC X(4).\n"
-      "   05 CODE-VAL PIC 9(4) COMP.\n";
+  static const char *cpy_src = "01 ACCT-REC.\n"
+                               "   05 ACCT-ID PIC 9(9) COMP.\n"
+                               "   05 ACCT-STATUS PIC X(1).\n"
+                               "      88 STATUS-OPEN VALUE 'O'.\n"
+                               "      88 STATUS-CLOSED VALUE 'C'.\n"
+                               "   05 ACCT-BAL PIC S9(7)V99 COMP-3.\n";
+  static const char *cpy_str_pk = "01 CODE-REC.\n"
+                                  "   05 CODE-KEY PIC X(4).\n"
+                                  "   05 CODE-VAL PIC 9(4) COMP.\n";
   ocaml_orm_copybook_t *cpy = NULL;
   ocaml_orm_copybook_t *cpy_file = NULL;
   ocaml_orm_copybook_t *cpy2 = NULL;
@@ -487,34 +484,31 @@ static int test_copybook_and_crud(void) {
     ocaml_orm_copybook_t *rich_c = NULL;
     ocaml_orm_copybook_t *s77_c = NULL;
     static const uint8_t bad_wire[1] = {0xFFu};
-    static const char *rich_src =
-        "EXEC SQL DECLARE R_T TABLE\n"
-        "  (SUB_ID BIGINT NOT NULL,\n"
-        "   RAW_B CHAR(4) FOR BIT DATA,\n"
-        "   PRIMARY KEY (SUB_ID))\n"
-        "END-EXEC.\n"
-        "01 R-REC.\n"
-        "   05 FILLER PIC X(2).\n"
-        "   05 GRP.\n"
-        "      10 SUB-ID PIC 9(12) COMP.\n"
-        "   05 RA PIC X(4).\n"
-        "   05 RB REDEFINES RA PIC 9(4).\n"
-        "   05 AR PIC X(2) OCCURS 2 TIMES.\n"
-        "   05 F1 COMP-1.\n"
-        "   05 F2 COMP-2.\n"
-        "   05 RAW-B PIC X(4).\n"
-        "   05 VC.\n"
-        "      49 VC-L PIC S9(4) COMP.\n"
-        "      49 VC-T PIC X(8).\n"
-        "   66 RN RENAMES RA.\n"
-        "77 SD PIC 9(18)V99.\n";
-    static const char *only77_src =
-        "01 EMPTY-GRP.\n"
-        "   05 FILLER PIC X(2).\n"
-        "77 S77-KEY PIC 9(4) COMP.\n";
-    static const char *filler_only_src =
-        "01 FILL-ONLY.\n"
-        "   05 FILLER PIC X(4).\n";
+    static const char *rich_src = "EXEC SQL DECLARE R_T TABLE\n"
+                                  "  (SUB_ID BIGINT NOT NULL,\n"
+                                  "   RAW_B CHAR(4) FOR BIT DATA,\n"
+                                  "   PRIMARY KEY (SUB_ID))\n"
+                                  "END-EXEC.\n"
+                                  "01 R-REC.\n"
+                                  "   05 FILLER PIC X(2).\n"
+                                  "   05 GRP.\n"
+                                  "      10 SUB-ID PIC 9(12) COMP.\n"
+                                  "   05 RA PIC X(4).\n"
+                                  "   05 RB REDEFINES RA PIC 9(4).\n"
+                                  "   05 AR PIC X(2) OCCURS 2 TIMES.\n"
+                                  "   05 F1 COMP-1.\n"
+                                  "   05 F2 COMP-2.\n"
+                                  "   05 RAW-B PIC X(4).\n"
+                                  "   05 VC.\n"
+                                  "      49 VC-L PIC S9(4) COMP.\n"
+                                  "      49 VC-T PIC X(8).\n"
+                                  "   66 RN RENAMES RA.\n"
+                                  "77 SD PIC 9(18)V99.\n";
+    static const char *only77_src = "01 EMPTY-GRP.\n"
+                                    "   05 FILLER PIC X(2).\n"
+                                    "77 S77-KEY PIC 9(4) COMP.\n";
+    static const char *filler_only_src = "01 FILL-ONLY.\n"
+                                         "   05 FILLER PIC X(4).\n";
 
     memset(&closed_cpy, 0, sizeof(closed_cpy));
     memset(&closed_db, 0, sizeof(closed_db));
@@ -525,7 +519,8 @@ static int test_copybook_and_crud(void) {
     T_OK(ocaml_orm_cpy_parse_str(only77_src, OCAML_ORM_CPY_FREE, &s77_c));
     T_OK(ocaml_orm_cpy_free(s77_c));
 
-    /* Cover cpy_fill_col_info >18 int digits & integer COMP-3 + nested/66/redefines/occurs/varchar PK scan */
+    /* Cover cpy_fill_col_info >18 int digits & integer COMP-3 +
+     * nested/66/redefines/occurs/varchar PK scan */
     {
       ocaml_orm_copybook_t *edge_c = NULL;
       static const char *edge_pk_src =
@@ -538,19 +533,17 @@ static int test_copybook_and_crud(void) {
           "      10 NESTED-ID PIC 9(4) COMP.\n"
           "   05 BIG-INT20 PIC 9(20).\n"
           "   05 PACKED-I5 PIC S9(5) COMP-3.\n";
-      static const char *vc_pk_src =
-          "01 VC-PK-REC.\n"
-          "   05 VC-PK.\n"
-          "      49 VC-PK-L PIC S9(4) COMP.\n"
-          "      49 VC-PK-T PIC X(8).\n";
-      static const char *r66_pk_src =
-          "01 R66-REC.\n"
-          "   05 GRP1.\n"
-          "      10 FILLER PIC X(2).\n"
-          "   66 RN1 RENAMES GRP1.\n"
-          "   05 GRP2 REDEFINES GRP1.\n"
-          "      10 FILLER PIC X(2).\n"
-          "   05 REAL-PK PIC 9(4).\n";
+      static const char *vc_pk_src = "01 VC-PK-REC.\n"
+                                     "   05 VC-PK.\n"
+                                     "      49 VC-PK-L PIC S9(4) COMP.\n"
+                                     "      49 VC-PK-T PIC X(8).\n";
+      static const char *r66_pk_src = "01 R66-REC.\n"
+                                      "   05 GRP1.\n"
+                                      "      10 FILLER PIC X(2).\n"
+                                      "   66 RN1 RENAMES GRP1.\n"
+                                      "   05 GRP2 REDEFINES GRP1.\n"
+                                      "      10 FILLER PIC X(2).\n"
+                                      "   05 REAL-PK PIC 9(4).\n";
       T_OK(ocaml_orm_cpy_parse_str(edge_pk_src, OCAML_ORM_CPY_FREE, &edge_c));
       T_OK(ocaml_orm_cpy_free(edge_c));
       T_OK(ocaml_orm_cpy_parse_str(vc_pk_src, OCAML_ORM_CPY_FREE, &edge_c));
@@ -559,8 +552,9 @@ static int test_copybook_and_crud(void) {
       T_OK(ocaml_orm_cpy_free(edge_c));
     }
 
-    T_ERR(OCAML_ORM_ERROR_COPYBOOK_SYNTAX,
-          ocaml_orm_cpy_parse_str(filler_only_src, OCAML_ORM_CPY_FREE, &rich_c));
+    T_ERR(
+        OCAML_ORM_ERROR_COPYBOOK_SYNTAX,
+        ocaml_orm_cpy_parse_str(filler_only_src, OCAML_ORM_CPY_FREE, &rich_c));
     T_ERR(OCAML_ORM_ERROR_COPYBOOK_SYNTAX,
           ocaml_orm_cpy_parse_str("NOT VALID COBOL", OCAML_ORM_CPY_FIXED,
                                   &rich_c));
@@ -606,9 +600,9 @@ static int test_copybook_and_crud(void) {
           ocaml_orm_cpy_parse_file(NULL, OCAML_ORM_CPY_FREE, &rich_c));
     T_ERR(OCAML_ORM_ERROR_NULL_POINTER,
           ocaml_orm_cpy_parse_file("x.cpy", OCAML_ORM_CPY_FREE, NULL));
-    T_ERR(OCAML_ORM_ERROR_VALIDATION,
-          ocaml_orm_cpy_parse_file("x.cpy", (ocaml_orm_cpy_format_t)99,
-                                   &rich_c));
+    T_ERR(
+        OCAML_ORM_ERROR_VALIDATION,
+        ocaml_orm_cpy_parse_file("x.cpy", (ocaml_orm_cpy_format_t)99, &rich_c));
     T_ASSERT(ocaml_orm_cpy_parse_file("/no/such/file.cpy", OCAML_ORM_CPY_FREE,
                                       &rich_c) != OCAML_ORM_OK);
 
@@ -616,8 +610,9 @@ static int test_copybook_and_crud(void) {
           ocaml_orm_cpy_parse_str(NULL, OCAML_ORM_CPY_FREE, &rich_c));
     T_ERR(OCAML_ORM_ERROR_NULL_POINTER,
           ocaml_orm_cpy_parse_str(cpy_src, OCAML_ORM_CPY_FREE, NULL));
-    T_ERR(OCAML_ORM_ERROR_VALIDATION,
-          ocaml_orm_cpy_parse_str(cpy_src, (ocaml_orm_cpy_format_t)99, &rich_c));
+    T_ERR(
+        OCAML_ORM_ERROR_VALIDATION,
+        ocaml_orm_cpy_parse_str(cpy_src, (ocaml_orm_cpy_format_t)99, &rich_c));
 
     T_OK(ocaml_orm_cpy_parse_str(cpy_src, OCAML_ORM_CPY_FREE, &rich_c));
     T_ERR(OCAML_ORM_ERROR_NULL_POINTER, ocaml_orm_cpy_get_info(NULL, &info));
@@ -643,7 +638,8 @@ static int test_copybook_and_crud(void) {
           ocaml_orm_sql_to_cpy("CREATE TABLE t(x INT);",
                                (ocaml_orm_cpy_format_t)99, 0, &gen_cpy));
 
-    T_ERR(OCAML_ORM_ERROR_NULL_POINTER, ocaml_orm_cpy_validate_88(rich_c, NULL));
+    T_ERR(OCAML_ORM_ERROR_NULL_POINTER,
+          ocaml_orm_cpy_validate_88(rich_c, NULL));
     T_ASSERT(ocaml_orm_cpy_validate_88(rich_c, "NOT JSON") != OCAML_ORM_OK);
 
     T_ERR(OCAML_ORM_ERROR_NULL_POINTER,
@@ -688,8 +684,7 @@ static int test_copybook_and_crud(void) {
           ocaml_orm_cpy_crud_create_table(db, &closed_cpy,
                                           OCAML_ORM_DIALECT_SQLITE));
     T_ERR(OCAML_ORM_ERROR_VALIDATION,
-          ocaml_orm_cpy_crud_create_table(db, rich_c,
-                                          (ocaml_orm_dialect_t)99));
+          ocaml_orm_cpy_crud_create_table(db, rich_c, (ocaml_orm_dialect_t)99));
     T_ERR(OCAML_ORM_ERROR_CLOSED_HANDLE,
           ocaml_orm_cpy_crud_insert(db, &closed_cpy, bad_wire, 1u,
                                     OCAML_ORM_CP_IBM037, 1));
@@ -746,7 +741,9 @@ static int test_copybook_and_crud(void) {
     T_ERR(OCAML_ORM_ERROR_CODEPAGE,
           ocaml_orm_cpy_crud_find_i32(db, rich_c, 55, (ocaml_orm_codepage_t)99,
                                       1, &wire_out, &wlen_out));
-    T_OK(ocaml_orm_exec_raw(db, "UPDATE ACCT_REC SET acct_bal = '9999999999.99' WHERE acct_id = 55;"));
+    T_OK(ocaml_orm_exec_raw(
+        db,
+        "UPDATE ACCT_REC SET acct_bal = '9999999999.99' WHERE acct_id = 55;"));
     T_ASSERT(ocaml_orm_cpy_crud_find_i32(db, rich_c, 55, OCAML_ORM_CP_IBM037, 1,
                                          &wire_out, &wlen_out) != OCAML_ORM_OK);
     T_OK(ocaml_orm_free_ptr(wire));
@@ -798,7 +795,7 @@ static int test_migrations_sharding_enterprise(void) {
   int32_t cidx = 0;
   int iso;
 
-  T_ASSERT(system("rm -rf test_mig_dir && mkdir -p test_mig_dir") == 0);
+  T_ASSERT(test_mkdir_clean("test_mig_dir") == 0);
   T_ASSERT(write_text_file("test_mig_dir/2026010101_init.up.sql",
                            "CREATE TABLE m_t (id INTEGER PRIMARY KEY);") == 0);
   T_ASSERT(write_text_file("test_mig_dir/2026010101_init.down.sql",
@@ -833,7 +830,7 @@ static int test_migrations_sharding_enterprise(void) {
   T_OK(ocaml_orm_mig_down(mig, 1u, 1));
   T_OK(ocaml_orm_mig_down(mig, 1u, 0));
   T_OK(ocaml_orm_mig_free(mig));
-  T_ASSERT(system("rm -rf test_mig_dir") == 0);
+  T_ASSERT(test_rmdir_rf("test_mig_dir") == 0);
 
   /* SQL DDL JSON parser & schema diff + index DDL */
   T_ERR(OCAML_ORM_ERROR_PARSE, ocaml_orm_sql_parse_ddl_json("", &json));
@@ -871,8 +868,10 @@ static int test_migrations_sharding_enterprise(void) {
 
   /* Sharding & scatter-gather */
   T_OK(ocaml_orm_connect("sqlite://:memory:", &db2));
-  T_OK(ocaml_orm_exec_raw(db1, "CREATE TABLE sh_t (v INT); INSERT INTO sh_t VALUES (10);"));
-  T_OK(ocaml_orm_exec_raw(db2, "CREATE TABLE sh_t (v INT); INSERT INTO sh_t VALUES (20);"));
+  T_OK(ocaml_orm_exec_raw(
+      db1, "CREATE TABLE sh_t (v INT); INSERT INTO sh_t VALUES (10);"));
+  T_OK(ocaml_orm_exec_raw(
+      db2, "CREATE TABLE sh_t (v INT); INSERT INTO sh_t VALUES (20);"));
   T_OK(ocaml_orm_shard_create(2u, &sh));
   T_OK(ocaml_orm_shard_add_node(sh, 0u, db1));
   T_OK(ocaml_orm_shard_add_node(sh, 1u, db2));
@@ -904,9 +903,8 @@ static int test_migrations_sharding_enterprise(void) {
     struct ocaml_orm_migration closed_mig;
     struct ocaml_orm_shard closed_sh;
     ocaml_orm_schema_t *unsealed = NULL;
-    static const char *drv_names[7] = {"postgres", "postgresql", "mysql",
-                                       "mariadb",  "db2",        "odbc",
-                                       NULL};
+    static const char *drv_names[7] = {
+        "postgres", "postgresql", "mysql", "mariadb", "db2", "odbc", NULL};
     int k;
 
     memset(&closed_db, 0, sizeof(closed_db));
@@ -914,16 +912,12 @@ static int test_migrations_sharding_enterprise(void) {
     memset(&closed_sh, 0, sizeof(closed_sh));
 
     /* Migrations NULL / closed / missing file / SQL error guards */
-    T_ERR(OCAML_ORM_ERROR_NULL_POINTER,
-          ocaml_orm_mig_init(NULL, "d", &mig));
-    T_ERR(OCAML_ORM_ERROR_NULL_POINTER,
-          ocaml_orm_mig_init(db1, NULL, &mig));
-    T_ERR(OCAML_ORM_ERROR_NULL_POINTER,
-          ocaml_orm_mig_init(db1, "d", NULL));
+    T_ERR(OCAML_ORM_ERROR_NULL_POINTER, ocaml_orm_mig_init(NULL, "d", &mig));
+    T_ERR(OCAML_ORM_ERROR_NULL_POINTER, ocaml_orm_mig_init(db1, NULL, &mig));
+    T_ERR(OCAML_ORM_ERROR_NULL_POINTER, ocaml_orm_mig_init(db1, "d", NULL));
     T_ERR(OCAML_ORM_ERROR_CLOSED_HANDLE,
           ocaml_orm_mig_init(&closed_db, "d", &mig));
-    T_ERR(OCAML_ORM_ERROR_VALIDATION,
-          ocaml_orm_mig_init(db1, "", &mig));
+    T_ERR(OCAML_ORM_ERROR_VALIDATION, ocaml_orm_mig_init(db1, "", &mig));
 
     T_ERR(OCAML_ORM_ERROR_NULL_POINTER, ocaml_orm_mig_up(NULL, 0, NULL));
     T_ERR(OCAML_ORM_ERROR_NULL_POINTER, ocaml_orm_mig_up(NULL, 0, &applied));
@@ -943,8 +937,9 @@ static int test_migrations_sharding_enterprise(void) {
     T_ERR(OCAML_ORM_ERROR_CLOSED_HANDLE,
           ocaml_orm_mig_version(&closed_mig, &ver, &ver_cnt));
 
-    /* Migration dry-run when already applied (n_disk == before) & missing file verify */
-    T_ASSERT(system("rm -rf test_mig_2 && mkdir -p test_mig_2") == 0);
+    /* Migration dry-run when already applied (n_disk == before) & missing file
+     * verify */
+    T_ASSERT(test_mkdir_clean("test_mig_2") == 0);
     T_ASSERT(write_text_file("test_mig_2/2026020101_a.up.sql",
                              "CREATE TABLE m2_a (id INT);") == 0);
     T_ASSERT(write_text_file("test_mig_2/2026020102_b.up.sql",
@@ -953,13 +948,14 @@ static int test_migrations_sharding_enterprise(void) {
     T_OK(ocaml_orm_mig_up(mig, 0, &applied));
     T_OK(ocaml_orm_mig_up(mig, 1, &applied)); /* n_disk == before -> 0 */
     T_ASSERT(applied == 0);
-    remove("test_mig_2/2026020102_b.up.sql"); /* applied file missing on disk! */
+    remove(
+        "test_mig_2/2026020102_b.up.sql"); /* applied file missing on disk! */
     T_ERR(OCAML_ORM_ERROR_VALIDATION, ocaml_orm_mig_verify(mig, &valid));
     /* Bad SQL migration failure & missing dir failure */
     T_ASSERT(write_text_file("test_mig_2/2026020103_bad.up.sql",
                              "INVALID SQL;") == 0);
     T_ASSERT(ocaml_orm_mig_up(mig, 0, &applied) != OCAML_ORM_OK);
-    T_ASSERT(system("rm -rf test_mig_2") == 0);
+    T_ASSERT(test_rmdir_rf("test_mig_2") == 0);
     T_ASSERT(ocaml_orm_mig_up(mig, 1, &applied) != OCAML_ORM_OK);
     T_ASSERT(ocaml_orm_mig_verify(mig, &valid) != OCAML_ORM_OK);
     /* Drop schema_migrations table so mig_count_applied / get_applied fails */
@@ -990,24 +986,24 @@ static int test_migrations_sharding_enterprise(void) {
       db1->raw->driver_name = orig_drv;
     }
 
-    /* DDL JSON parser: FOR BIT DATA, inline REFERENCES, JSON quote/control escape */
+    /* DDL JSON parser: FOR BIT DATA, inline REFERENCES, JSON quote/control
+     * escape */
     T_ERR(OCAML_ORM_ERROR_NULL_POINTER,
           ocaml_orm_sql_parse_ddl_json(NULL, &json));
     T_ERR(OCAML_ORM_ERROR_NULL_POINTER,
           ocaml_orm_sql_parse_ddl_json("CREATE TABLE x(i INT);", NULL));
     T_ERR(OCAML_ORM_ERROR_PARSE,
           ocaml_orm_sql_parse_ddl_json("SELECT 1;", &json));
-    T_OK(ocaml_orm_sql_parse_ddl_json(
-        "CREATE TABLE \"t\x01\"\"\\1\" ("
-        "id INT REFERENCES p(id), "
-        "id2 INT REFERENCES p, "
-        "u INT UNIQUE, "
-        "raw CHAR(4) FOR BIT DATA, "
-        "v VARCHAR(16), "
-        "PRIMARY KEY (id, id2), "
-        "UNIQUE (v), "
-        "FOREIGN KEY (v) REFERENCES p);",
-        &json));
+    T_OK(ocaml_orm_sql_parse_ddl_json("CREATE TABLE \"t\x01\"\"\\1\" ("
+                                      "id INT REFERENCES p(id), "
+                                      "id2 INT REFERENCES p, "
+                                      "u INT UNIQUE, "
+                                      "raw CHAR(4) FOR BIT DATA, "
+                                      "v VARCHAR(16), "
+                                      "PRIMARY KEY (id, id2), "
+                                      "UNIQUE (v), "
+                                      "FOREIGN KEY (v) REFERENCES p);",
+                                      &json));
     T_ASSERT(strstr(json, "\"BLOB\"") != NULL);
     T_OK(ocaml_orm_free_ptr(json));
 
@@ -1082,8 +1078,7 @@ static int test_migrations_sharding_enterprise(void) {
           ocaml_orm_shard_route_str(NULL, "k", &sidx));
     /* Route when shard slots are empty (unassigned node) */
     T_ASSERT(ocaml_orm_shard_route_str(sh, "k", &sidx) != OCAML_ORM_OK);
-    T_ERR(OCAML_ORM_ERROR_NULL_POINTER,
-          ocaml_orm_shard_route_i64(sh, 1, NULL));
+    T_ERR(OCAML_ORM_ERROR_NULL_POINTER, ocaml_orm_shard_route_i64(sh, 1, NULL));
 
     T_OK(ocaml_orm_shard_add_node(sh, 0u, db1)); /* slot 1 stays NULL! */
     T_ERR(OCAML_ORM_ERROR_NULL_POINTER,
@@ -1098,12 +1093,12 @@ static int test_migrations_sharding_enterprise(void) {
     T_OK(ocaml_orm_rs_free(rs));
     T_ASSERT(ocaml_orm_shard_scatter_gather_sql(sh, "BAD SQL;", &rs) !=
              OCAML_ORM_OK);
-    /* Force routed != shard->nodes[i] across all slots to cover NOT_FOUND tail */
+    /* Force routed != shard->nodes[i] across all slots to cover NOT_FOUND tail
+     */
     T_OK(ocaml_orm_shard_add_node(sh, 1u, db1));
     sh->nodes[0] = NULL;
     sh->nodes[1] = NULL;
-    T_ERR(OCAML_ORM_ERROR_NOT_FOUND,
-          ocaml_orm_shard_route_str(sh, "k", &sidx));
+    T_ERR(OCAML_ORM_ERROR_NOT_FOUND, ocaml_orm_shard_route_str(sh, "k", &sidx));
     T_OK(ocaml_orm_shard_free(sh));
     {
       ocaml_orm_shard_t *dead_sh = NULL;
@@ -1114,8 +1109,7 @@ static int test_migrations_sharding_enterprise(void) {
     /* ODBC / Db2 NULL and closed handle guards */
     T_ERR(OCAML_ORM_ERROR_NULL_POINTER,
           ocaml_orm_odbc_get_sqlstate(NULL, &sqlstate));
-    T_ERR(OCAML_ORM_ERROR_NULL_POINTER,
-          ocaml_orm_odbc_get_sqlstate(db1, NULL));
+    T_ERR(OCAML_ORM_ERROR_NULL_POINTER, ocaml_orm_odbc_get_sqlstate(db1, NULL));
     T_ERR(OCAML_ORM_ERROR_CLOSED_HANDLE,
           ocaml_orm_odbc_get_sqlstate(&closed_db, &sqlstate));
     T_ERR(OCAML_ORM_ERROR_NULL_POINTER,
@@ -1134,10 +1128,8 @@ static int test_migrations_sharding_enterprise(void) {
           ocaml_orm_db2_set_client_info(db1, "u", "w", "a", NULL));
     T_ERR(OCAML_ORM_ERROR_CLOSED_HANDLE,
           ocaml_orm_db2_set_client_info(&closed_db, "u", "w", "a", "c"));
-    T_ERR(OCAML_ORM_ERROR_NULL_POINTER,
-          ocaml_orm_db2_set_schema(NULL, "S"));
-    T_ERR(OCAML_ORM_ERROR_NULL_POINTER,
-          ocaml_orm_db2_set_schema(db1, NULL));
+    T_ERR(OCAML_ORM_ERROR_NULL_POINTER, ocaml_orm_db2_set_schema(NULL, "S"));
+    T_ERR(OCAML_ORM_ERROR_NULL_POINTER, ocaml_orm_db2_set_schema(db1, NULL));
     T_ERR(OCAML_ORM_ERROR_CLOSED_HANDLE,
           ocaml_orm_db2_set_schema(&closed_db, "S"));
     T_ERR(OCAML_ORM_ERROR_NULL_POINTER,
@@ -1150,7 +1142,8 @@ static int test_migrations_sharding_enterprise(void) {
   T_ASSERT(strcmp(sqlstate, "00000") == 0);
   T_OK(ocaml_orm_free_ptr(sqlstate));
   {
-    /* Exercise ocaml_orm_odbc_get_sqlstate when c_orm_odbc_get_sqlstate == C_ORM_OK */
+    /* Exercise ocaml_orm_odbc_get_sqlstate when c_orm_odbc_get_sqlstate ==
+     * C_ORM_OK */
     struct mock_odbc_conn {
       unsigned long magic;
       const void *api;

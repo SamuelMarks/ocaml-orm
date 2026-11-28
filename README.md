@@ -2,6 +2,7 @@
 
 > Strongly-typed OCaml 5.5+ multi-backend ORM, phantom-dialect SQL AST builder, Algebraic Effects handlers, and mainframe COBOL Copybook SDK & CLI powered by `c-orm` and `cdd-c`.
 
+[![CI & Release](https://github.com/SamuelMarks/ocaml-orm/actions/workflows/ci.yml/badge.svg)](https://github.com/SamuelMarks/ocaml-orm/actions/workflows/ci.yml)
 [![Doc Coverage: 100%](https://img.shields.io/badge/doc%20coverage-100%25-brightgreen.svg)](#quality-gates--verification)
 [![Test Coverage: 100%](https://img.shields.io/badge/test%20coverage-100%25-brightgreen.svg)](#quality-gates--verification)
 [![License: Apache-2.0 OR MIT](https://img.shields.io/badge/license-Apache--2.0%20OR%20MIT-blue.svg)](LICENSE-APACHE)
@@ -136,8 +137,10 @@ Every build and pre-commit check enforces **100.0% documentation coverage** and 
 | **C89 & OCaml Tests** | `make test` | 6 C89 suites (incl. OOM sweep) + 12 OCaml 5.5 suites (bytecode & native) |
 | **100% Doc Coverage** | `make doc-check` | Fatal `odoc`, Doxygen `WARN_AS_ERROR=YES`, `check_doc_coverage`, `generate_undercovered.py --doc` |
 | **100% Test Coverage** | `make coverage` | `gcovr` `100.0%` C89 fn/line/branch + `bisect_ppx_ng` `100.00%` OCaml fn/line/branch |
-| **Safety & Lints** | `make lint` | `check_no_unsafe`, `check_enum_returns_clang.py`, `cppcheck`, `opam lint` |
+| **Safety & Lints** | `make lint` | `check_no_unsafe`, `check_enum_returns_clang.py`, `check_python_docs.py`, `cppcheck`, `opam lint` |
+| **Python Tooling** | `make test-py` | PyPI `ruff`, `mypy --strict`, `100.0%` Python doc & `pytest` line/branch coverage, PEP 517 wheel/sdist (`pyproject.toml`) |
 | **Shields Sync** | `make shields` | Recomputes and verifies `README.md` doc & test coverage badges |
+| **CI & Releases** | `.github/workflows/ci.yml` | Runs all PyPI pre-commit hooks (format, lint, build, test, 100% coverage) + C89/Python/OS+arch matrices; on `v*` tags publishes `linux-{x86_64,aarch64}`, `macos-{aarch64,x86_64}`, `windows-x86_64`, Python wheel/sdist, and source bundles + `SHA256SUMS.txt` |
 
 ## License
 

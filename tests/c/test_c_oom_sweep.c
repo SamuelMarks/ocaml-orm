@@ -2,8 +2,9 @@
  * @file test_c_oom_sweep.c
  * @module ocaml_orm_c_tests
  * @brief Deterministic OOM fault-injection sweep exercising every
- * allocation-bearing C89 facade entrypoint via `ocaml_orm_test_set_fail_alloc_at`
- * and verifying `OCAML_ORM_ERROR_MEMORY` + zero leaked allocations.
+ * allocation-bearing C89 facade entrypoint via
+ * `ocaml_orm_test_set_fail_alloc_at` and verifying `OCAML_ORM_ERROR_MEMORY` +
+ * zero leaked allocations.
  */
 
 /* clang-format off */
@@ -635,8 +636,8 @@ static ocaml_orm_error_t wl_mainframe(void) {
     buf = NULL;
   }
   if (rc == OCAML_ORM_OK) {
-    rc = ocaml_orm_format_alpha("AB", 4u, OCAML_ORM_CP_IBM037, 0, 0, &buf,
-                                &len);
+    rc =
+        ocaml_orm_format_alpha("AB", 4u, OCAML_ORM_CP_IBM037, 0, 0, &buf, &len);
     if (rc == OCAML_ORM_OK) {
       rc = ocaml_orm_extract_alpha(buf, 4u, OCAML_ORM_CP_IBM037, 1, &s);
       (void)ocaml_orm_free_ptr(s);
@@ -770,7 +771,7 @@ static ocaml_orm_error_t wl_ddl_shard_uuid(void) {
  */
 int main(void) {
   FILE *fp;
-  (void)system("rm -rf oom_mig_dir && mkdir -p oom_mig_dir");
+  (void)test_mkdir_clean("oom_mig_dir");
   fp = fopen("oom_mig_dir/2026010101_init.up.sql", "wb");
   if (fp) {
     (void)fwrite("CREATE TABLE oom_m (id INT);", 1u, 28u, fp);
@@ -794,7 +795,7 @@ int main(void) {
   if (run_oom_sweep("ddl_shard_uuid", wl_ddl_shard_uuid, 1024) != 0) {
     return 1;
   }
-  (void)system("rm -rf oom_mig_dir");
+  (void)test_rmdir_rf("oom_mig_dir");
   printf("[PASS] test_c_oom_sweep\n");
   return 0;
 }

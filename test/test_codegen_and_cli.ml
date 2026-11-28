@@ -352,8 +352,10 @@ let test_cli_args_runner_and_main ctx =
   Unix.close saved_stdin;
 
   (* Execute real bin/main.exe subprocess (both >=2 argv and 1 argv) so bin/main.ml is 100% covered *)
-  let main_rc_ok = Sys.command "../bin/main.exe --version >/dev/null 2>&1" in
-  let main_rc_empty = Sys.command "../bin/main.exe >/dev/null 2>&1" in
+  let quiet_redir = if Sys.win32 then " >NUL 2>&1" else " >/dev/null 2>&1" in
+  let main_exe_q = Filename.quote "../bin/main.exe" in
+  let main_rc_ok = Sys.command (main_exe_q ^ " --version" ^ quiet_redir) in
+  let main_rc_empty = Sys.command (main_exe_q ^ quiet_redir) in
   Test_runner.assert_int_eq ctx "bin/main.exe --version" 0 main_rc_ok;
   Test_runner.assert_int_eq ctx "bin/main.exe no args -> 2" 2 main_rc_empty;
 

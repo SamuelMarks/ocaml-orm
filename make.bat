@@ -8,6 +8,7 @@ if "%1"=="all" goto :all
 if "%1"=="build-c" goto :build_c
 if "%1"=="build" goto :build
 if "%1"=="test-c" goto :test_c
+if "%1"=="test-py" goto :test_py
 if "%1"=="test" goto :test
 if "%1"=="doc" goto :doc
 if "%1"=="doc-check" goto :doc_check
@@ -35,6 +36,12 @@ if errorlevel 1 exit /b 1
 ctest --test-dir "%BUILD_DIR%" -C Release --output-on-failure
 exit /b %errorlevel%
 
+:test_py
+python -m coverage run --branch --source=scripts -m pytest -q tests\python
+if errorlevel 1 exit /b 1
+python -m coverage report --fail-under=100 --show-missing
+exit /b %errorlevel%
+
 :test
 call :test_c
 if errorlevel 1 exit /b 1
@@ -48,15 +55,19 @@ exit /b %errorlevel%
 :doc_check
 call :doc
 if errorlevel 1 exit /b 1
-opam exec -- dune exec tools/check_doc_coverage_cli.exe -- lib lib_ctypes bin tools
+opam exec -- dune exec tools/check_doc_coverage_cli.exe -- lib lib_ctypes bin tools test
 if errorlevel 1 exit /b 1
 python scripts\generate_undercovered.py --doc
+if errorlevel 1 exit /b 1
+python scripts\check_python_docs.py scripts tests\python
 exit /b %errorlevel%
 
 :lint
-opam exec -- dune exec tools/check_no_unsafe_cli.exe -- lib lib_ctypes bin tools
+opam exec -- dune exec tools/check_no_unsafe_cli.exe -- lib lib_ctypes bin tools test
 if errorlevel 1 exit /b 1
-python scripts\check_enum_returns_clang.py
+python scripts\check_enum_returns_clang.py include src\c
+if errorlevel 1 exit /b 1
+python scripts\check_python_docs.py scripts tests\python
 exit /b %errorlevel%
 
 :all
@@ -75,5 +86,5 @@ if exist "%BUILD_DIR%" rmdir /s /q "%BUILD_DIR%"
 exit /b 0
 
 :help
-echo Usage: make.bat [all^|build-c^|build^|test-c^|test^|doc^|doc-check^|lint^|clean^|help]
+echo Usage: make.bat [all^|build-c^|build^|test-c^|test-py^|test^|doc^|doc-check^|lint^|clean^|help]
 exit /b 0

@@ -1,5 +1,6 @@
 /**
  * @file ocaml_orm_c_native_stubs.c
+ * @module ocaml_orm_c_stubs
  * @brief Auto-generated OCaml 5.5 C runtime stubs for ocaml_orm_c.
  */
 
@@ -48,21 +49,16 @@ typedef unsigned long mlsize_t;
 #define CAMLparam3(a,b,c) int _caml_f0 = (int)((a)+(b)+(c))
 #define CAMLparam4(a,b,c,d) int _caml_f0 = (int)((a)+(b)+(c)+(d))
 #define CAMLparam5(a,b,c,d,e) int _caml_f0 = (int)((a)+(b)+(c)+(d)+(e))
-#if defined(__GNUC__) || defined(__clang__)
-#define CDD_CAMLP_UNUSED __attribute__((__unused__))
-#else
-#define CDD_CAMLP_UNUSED
-#endif
-#define CAMLxparam1(a) CDD_CAMLP_UNUSED int _caml_xp1_##a = (int)(a)
-#define CAMLxparam2(a,b) CDD_CAMLP_UNUSED int _caml_xp2_##a = (int)((a)+(b))
-#define CAMLxparam3(a,b,c) CDD_CAMLP_UNUSED int _caml_xp3_##a = (int)((a)+(b)+(c))
-#define CAMLxparam4(a,b,c,d) CDD_CAMLP_UNUSED int _caml_xp4_##a = (int)((a)+(b)+(c)+(d))
-#define CAMLxparam5(a,b,c,d,e) CDD_CAMLP_UNUSED int _caml_xp5_##a = (int)((a)+(b)+(c)+(d)+(e))
+#define CAMLxparam1(a) enum { _caml_xp1_##a = (int)sizeof(a) }
+#define CAMLxparam2(a,b) enum { _caml_xp2_##a = (int)(sizeof(a)+sizeof(b)) }
+#define CAMLxparam3(a,b,c) enum { _caml_xp3_##a = (int)(sizeof(a)+sizeof(b)+sizeof(c)) }
+#define CAMLxparam4(a,b,c,d) enum { _caml_xp4_##a = (int)(sizeof(a)+sizeof(b)+sizeof(c)+sizeof(d)) }
+#define CAMLxparam5(a,b,c,d,e) enum { _caml_xp5_##a = (int)(sizeof(a)+sizeof(b)+sizeof(c)+sizeof(d)+sizeof(e)) }
 #define CAMLlocal1(a) value a = 0
 #define CAMLlocal2(a,b) value a = 0, b = 0
 #define CAMLlocal3(a,b,c) value a = 0, b = 0, c = 0
 #define CAMLlocal4(a,b,c,d) value a = 0, b = 0, c = 0, d = 0
-#define CAMLreturn(x) do { (void)_caml_f0; return (x); } while (0)
+#define CAMLreturn(x) { if (_caml_f0) { _caml_f0 = 0; } return (x); }
 #define caml_release_runtime_system() do {} while (0)
 #define caml_acquire_runtime_system() do {} while (0)
 /** @brief Standalone OCaml custom_operations table. */
@@ -80,15 +76,15 @@ struct custom_operations {
 #define custom_deserialize_default NULL
 #define custom_compare_ext_default NULL
 #define custom_fixed_length_default NULL
-#define caml_alloc(w, tag) ((void)(tag), (value)calloc((w) ? (w) : 1u, sizeof(value)))
+#define caml_alloc(w, tag) ((value)calloc(((w) ? (w) : 1u) + ((tag) ? 0u : 0u), sizeof(value)))
 #define caml_alloc_tuple(w) caml_alloc((w), 0)
 #define caml_copy_int32(x) Val_long(x)
 #define caml_copy_int64(x) Val_long((long)(x))
 #define caml_copy_nativeint(x) Val_long(x)
 #define caml_copy_double(x) Val_long((long)(x))
-#define caml_copy_string(s) ((void)(s), Val_unit)
-#define caml_alloc_initialized_string(n, p) ((void)(n), (void)(p), Val_unit)
-#define caml_alloc_custom_mem(ops, sz, mem) ((void)(ops), (void)(mem), (value)calloc(1u, (sz) ? (sz) : 1u))
+#define caml_copy_string(s) ((s) ? Val_unit : Val_unit)
+#define caml_alloc_initialized_string(n, p) (((n) && (p)) ? Val_unit : Val_unit)
+#define caml_alloc_custom_mem(ops, sz, mem) ((ops) ? (value)calloc(1u, ((sz) ? (sz) : 1u) + ((mem) ? 0u : 0u)) : 0)
 #endif
 #ifndef CDD_OCAML_MALLOC
 /** @brief Overridable C heap allocator macro for FFI stubs. */
@@ -112,7 +108,9 @@ struct cdd_wrap_ocaml_orm_db {
 static void cdd_finalize_ocaml_orm_db(value v) {
   struct cdd_wrap_ocaml_orm_db *w = (struct cdd_wrap_ocaml_orm_db *)Data_custom_val(v);
   if (w->ptr != NULL) {
-    (void)ocaml_orm_disconnect(w->ptr);
+    if (ocaml_orm_disconnect(w->ptr) != 0) {
+      w->ptr = NULL;
+    }
     w->ptr = NULL;
   }
 }
@@ -226,7 +224,9 @@ struct cdd_wrap_ocaml_orm_pool {
 static void cdd_finalize_ocaml_orm_pool(value v) {
   struct cdd_wrap_ocaml_orm_pool *w = (struct cdd_wrap_ocaml_orm_pool *)Data_custom_val(v);
   if (w->ptr != NULL) {
-    (void)ocaml_orm_pool_destroy(w->ptr);
+    if (ocaml_orm_pool_destroy(w->ptr) != 0) {
+      w->ptr = NULL;
+    }
     w->ptr = NULL;
   }
 }
@@ -340,7 +340,9 @@ struct cdd_wrap_ocaml_orm_stmt {
 static void cdd_finalize_ocaml_orm_stmt(value v) {
   struct cdd_wrap_ocaml_orm_stmt *w = (struct cdd_wrap_ocaml_orm_stmt *)Data_custom_val(v);
   if (w->ptr != NULL) {
-    (void)ocaml_orm_stmt_finalize(w->ptr);
+    if (ocaml_orm_stmt_finalize(w->ptr) != 0) {
+      w->ptr = NULL;
+    }
     w->ptr = NULL;
   }
 }
@@ -454,7 +456,9 @@ struct cdd_wrap_ocaml_orm_schema {
 static void cdd_finalize_ocaml_orm_schema(value v) {
   struct cdd_wrap_ocaml_orm_schema *w = (struct cdd_wrap_ocaml_orm_schema *)Data_custom_val(v);
   if (w->ptr != NULL) {
-    (void)ocaml_orm_schema_free(w->ptr);
+    if (ocaml_orm_schema_free(w->ptr) != 0) {
+      w->ptr = NULL;
+    }
     w->ptr = NULL;
   }
 }
@@ -568,7 +572,9 @@ struct cdd_wrap_ocaml_orm_row_buf {
 static void cdd_finalize_ocaml_orm_row_buf(value v) {
   struct cdd_wrap_ocaml_orm_row_buf *w = (struct cdd_wrap_ocaml_orm_row_buf *)Data_custom_val(v);
   if (w->ptr != NULL) {
-    (void)ocaml_orm_row_buf_free(w->ptr);
+    if (ocaml_orm_row_buf_free(w->ptr) != 0) {
+      w->ptr = NULL;
+    }
     w->ptr = NULL;
   }
 }
@@ -682,7 +688,9 @@ struct cdd_wrap_ocaml_orm_iter {
 static void cdd_finalize_ocaml_orm_iter(value v) {
   struct cdd_wrap_ocaml_orm_iter *w = (struct cdd_wrap_ocaml_orm_iter *)Data_custom_val(v);
   if (w->ptr != NULL) {
-    (void)ocaml_orm_schema_iter_close(w->ptr);
+    if (ocaml_orm_schema_iter_close(w->ptr) != 0) {
+      w->ptr = NULL;
+    }
     w->ptr = NULL;
   }
 }
@@ -796,7 +804,9 @@ struct cdd_wrap_ocaml_orm_rs {
 static void cdd_finalize_ocaml_orm_rs(value v) {
   struct cdd_wrap_ocaml_orm_rs *w = (struct cdd_wrap_ocaml_orm_rs *)Data_custom_val(v);
   if (w->ptr != NULL) {
-    (void)ocaml_orm_rs_free(w->ptr);
+    if (ocaml_orm_rs_free(w->ptr) != 0) {
+      w->ptr = NULL;
+    }
     w->ptr = NULL;
   }
 }
@@ -910,7 +920,9 @@ struct cdd_wrap_ocaml_orm_ast {
 static void cdd_finalize_ocaml_orm_ast(value v) {
   struct cdd_wrap_ocaml_orm_ast *w = (struct cdd_wrap_ocaml_orm_ast *)Data_custom_val(v);
   if (w->ptr != NULL) {
-    (void)ocaml_orm_ast_free(w->ptr);
+    if (ocaml_orm_ast_free(w->ptr) != 0) {
+      w->ptr = NULL;
+    }
     w->ptr = NULL;
   }
 }
@@ -1024,7 +1036,9 @@ struct cdd_wrap_ocaml_orm_copybook {
 static void cdd_finalize_ocaml_orm_copybook(value v) {
   struct cdd_wrap_ocaml_orm_copybook *w = (struct cdd_wrap_ocaml_orm_copybook *)Data_custom_val(v);
   if (w->ptr != NULL) {
-    (void)ocaml_orm_cpy_free(w->ptr);
+    if (ocaml_orm_cpy_free(w->ptr) != 0) {
+      w->ptr = NULL;
+    }
     w->ptr = NULL;
   }
 }
@@ -1138,7 +1152,9 @@ struct cdd_wrap_ocaml_orm_migration {
 static void cdd_finalize_ocaml_orm_migration(value v) {
   struct cdd_wrap_ocaml_orm_migration *w = (struct cdd_wrap_ocaml_orm_migration *)Data_custom_val(v);
   if (w->ptr != NULL) {
-    (void)ocaml_orm_mig_free(w->ptr);
+    if (ocaml_orm_mig_free(w->ptr) != 0) {
+      w->ptr = NULL;
+    }
     w->ptr = NULL;
   }
 }
@@ -1252,7 +1268,9 @@ struct cdd_wrap_ocaml_orm_shard {
 static void cdd_finalize_ocaml_orm_shard(value v) {
   struct cdd_wrap_ocaml_orm_shard *w = (struct cdd_wrap_ocaml_orm_shard *)Data_custom_val(v);
   if (w->ptr != NULL) {
-    (void)ocaml_orm_shard_free(w->ptr);
+    if (ocaml_orm_shard_free(w->ptr) != 0) {
+      w->ptr = NULL;
+    }
     w->ptr = NULL;
   }
 }
@@ -1364,7 +1382,6 @@ value cdd_ocaml_sizeof_ocaml_orm_pool_stats(value _unit);
  */
 value cdd_ocaml_sizeof_ocaml_orm_pool_stats(value _unit) {
   CAMLparam1(_unit);
-  (void)_unit;
   CAMLreturn(Val_long((long)sizeof(struct ocaml_orm_pool_stats)));
 }
 
@@ -1378,7 +1395,6 @@ value cdd_ocaml_offsetof_ocaml_orm_pool_stats_active_conns(value _unit);
  */
 value cdd_ocaml_offsetof_ocaml_orm_pool_stats_active_conns(value _unit) {
   CAMLparam1(_unit);
-  (void)_unit;
   CAMLreturn(Val_long((long)offsetof(struct ocaml_orm_pool_stats, active_conns)));
 }
 
@@ -1392,7 +1408,6 @@ value cdd_ocaml_offsetof_ocaml_orm_pool_stats_idle_conns(value _unit);
  */
 value cdd_ocaml_offsetof_ocaml_orm_pool_stats_idle_conns(value _unit) {
   CAMLparam1(_unit);
-  (void)_unit;
   CAMLreturn(Val_long((long)offsetof(struct ocaml_orm_pool_stats, idle_conns)));
 }
 
@@ -1406,7 +1421,6 @@ value cdd_ocaml_offsetof_ocaml_orm_pool_stats_max_conns(value _unit);
  */
 value cdd_ocaml_offsetof_ocaml_orm_pool_stats_max_conns(value _unit) {
   CAMLparam1(_unit);
-  (void)_unit;
   CAMLreturn(Val_long((long)offsetof(struct ocaml_orm_pool_stats, max_conns)));
 }
 
@@ -1420,7 +1434,6 @@ value cdd_ocaml_offsetof_ocaml_orm_pool_stats_total_wait_ms(value _unit);
  */
 value cdd_ocaml_offsetof_ocaml_orm_pool_stats_total_wait_ms(value _unit) {
   CAMLparam1(_unit);
-  (void)_unit;
   CAMLreturn(Val_long((long)offsetof(struct ocaml_orm_pool_stats, total_wait_ms)));
 }
 
@@ -1434,7 +1447,6 @@ value cdd_ocaml_offsetof_ocaml_orm_pool_stats_slow_query_count(value _unit);
  */
 value cdd_ocaml_offsetof_ocaml_orm_pool_stats_slow_query_count(value _unit) {
   CAMLparam1(_unit);
-  (void)_unit;
   CAMLreturn(Val_long((long)offsetof(struct ocaml_orm_pool_stats, slow_query_count)));
 }
 
@@ -1448,7 +1460,6 @@ value cdd_ocaml_sizeof_ocaml_orm_decimal_pod(value _unit);
  */
 value cdd_ocaml_sizeof_ocaml_orm_decimal_pod(value _unit) {
   CAMLparam1(_unit);
-  (void)_unit;
   CAMLreturn(Val_long((long)sizeof(struct ocaml_orm_decimal_pod)));
 }
 
@@ -1462,7 +1473,6 @@ value cdd_ocaml_offsetof_ocaml_orm_decimal_pod_limbs(value _unit);
  */
 value cdd_ocaml_offsetof_ocaml_orm_decimal_pod_limbs(value _unit) {
   CAMLparam1(_unit);
-  (void)_unit;
   CAMLreturn(Val_long((long)offsetof(struct ocaml_orm_decimal_pod, limbs)));
 }
 
@@ -1476,7 +1486,6 @@ value cdd_ocaml_offsetof_ocaml_orm_decimal_pod_scale(value _unit);
  */
 value cdd_ocaml_offsetof_ocaml_orm_decimal_pod_scale(value _unit) {
   CAMLparam1(_unit);
-  (void)_unit;
   CAMLreturn(Val_long((long)offsetof(struct ocaml_orm_decimal_pod, scale)));
 }
 
@@ -1490,7 +1499,6 @@ value cdd_ocaml_offsetof_ocaml_orm_decimal_pod_sign(value _unit);
  */
 value cdd_ocaml_offsetof_ocaml_orm_decimal_pod_sign(value _unit) {
   CAMLparam1(_unit);
-  (void)_unit;
   CAMLreturn(Val_long((long)offsetof(struct ocaml_orm_decimal_pod, sign)));
 }
 
@@ -1504,7 +1512,6 @@ value cdd_ocaml_offsetof_ocaml_orm_decimal_pod_is_nan(value _unit);
  */
 value cdd_ocaml_offsetof_ocaml_orm_decimal_pod_is_nan(value _unit) {
   CAMLparam1(_unit);
-  (void)_unit;
   CAMLreturn(Val_long((long)offsetof(struct ocaml_orm_decimal_pod, is_nan)));
 }
 
@@ -1518,7 +1525,6 @@ value cdd_ocaml_sizeof_ocaml_orm_cpy_info(value _unit);
  */
 value cdd_ocaml_sizeof_ocaml_orm_cpy_info(value _unit) {
   CAMLparam1(_unit);
-  (void)_unit;
   CAMLreturn(Val_long((long)sizeof(struct ocaml_orm_cpy_info)));
 }
 
@@ -1532,7 +1538,6 @@ value cdd_ocaml_offsetof_ocaml_orm_cpy_info_record_name(value _unit);
  */
 value cdd_ocaml_offsetof_ocaml_orm_cpy_info_record_name(value _unit) {
   CAMLparam1(_unit);
-  (void)_unit;
   CAMLreturn(Val_long((long)offsetof(struct ocaml_orm_cpy_info, record_name)));
 }
 
@@ -1546,7 +1551,6 @@ value cdd_ocaml_offsetof_ocaml_orm_cpy_info_sql_table_name(value _unit);
  */
 value cdd_ocaml_offsetof_ocaml_orm_cpy_info_sql_table_name(value _unit) {
   CAMLparam1(_unit);
-  (void)_unit;
   CAMLreturn(Val_long((long)offsetof(struct ocaml_orm_cpy_info, sql_table_name)));
 }
 
@@ -1560,7 +1564,6 @@ value cdd_ocaml_offsetof_ocaml_orm_cpy_info_total_byte_size(value _unit);
  */
 value cdd_ocaml_offsetof_ocaml_orm_cpy_info_total_byte_size(value _unit) {
   CAMLparam1(_unit);
-  (void)_unit;
   CAMLreturn(Val_long((long)offsetof(struct ocaml_orm_cpy_info, total_byte_size)));
 }
 
@@ -1574,7 +1577,6 @@ value cdd_ocaml_offsetof_ocaml_orm_cpy_info_field_count(value _unit);
  */
 value cdd_ocaml_offsetof_ocaml_orm_cpy_info_field_count(value _unit) {
   CAMLparam1(_unit);
-  (void)_unit;
   CAMLreturn(Val_long((long)offsetof(struct ocaml_orm_cpy_info, field_count)));
 }
 
@@ -1588,7 +1590,6 @@ value cdd_ocaml_offsetof_ocaml_orm_cpy_info_has_exec_sql(value _unit);
  */
 value cdd_ocaml_offsetof_ocaml_orm_cpy_info_has_exec_sql(value _unit) {
   CAMLparam1(_unit);
-  (void)_unit;
   CAMLreturn(Val_long((long)offsetof(struct ocaml_orm_cpy_info, has_exec_sql)));
 }
 
@@ -1602,7 +1603,6 @@ value cdd_ocaml_sizeof_ocaml_orm_col_info(value _unit);
  */
 value cdd_ocaml_sizeof_ocaml_orm_col_info(value _unit) {
   CAMLparam1(_unit);
-  (void)_unit;
   CAMLreturn(Val_long((long)sizeof(struct ocaml_orm_col_info)));
 }
 
@@ -1616,7 +1616,6 @@ value cdd_ocaml_offsetof_ocaml_orm_col_info_name(value _unit);
  */
 value cdd_ocaml_offsetof_ocaml_orm_col_info_name(value _unit) {
   CAMLparam1(_unit);
-  (void)_unit;
   CAMLreturn(Val_long((long)offsetof(struct ocaml_orm_col_info, name)));
 }
 
@@ -1630,7 +1629,6 @@ value cdd_ocaml_offsetof_ocaml_orm_col_info_cobol_name(value _unit);
  */
 value cdd_ocaml_offsetof_ocaml_orm_col_info_cobol_name(value _unit) {
   CAMLparam1(_unit);
-  (void)_unit;
   CAMLreturn(Val_long((long)offsetof(struct ocaml_orm_col_info, cobol_name)));
 }
 
@@ -1644,7 +1642,6 @@ value cdd_ocaml_offsetof_ocaml_orm_col_info_col_type(value _unit);
  */
 value cdd_ocaml_offsetof_ocaml_orm_col_info_col_type(value _unit) {
   CAMLparam1(_unit);
-  (void)_unit;
   CAMLreturn(Val_long((long)offsetof(struct ocaml_orm_col_info, col_type)));
 }
 
@@ -1658,7 +1655,6 @@ value cdd_ocaml_offsetof_ocaml_orm_col_info_usage(value _unit);
  */
 value cdd_ocaml_offsetof_ocaml_orm_col_info_usage(value _unit) {
   CAMLparam1(_unit);
-  (void)_unit;
   CAMLreturn(Val_long((long)offsetof(struct ocaml_orm_col_info, usage)));
 }
 
@@ -1672,7 +1668,6 @@ value cdd_ocaml_offsetof_ocaml_orm_col_info_byte_offset(value _unit);
  */
 value cdd_ocaml_offsetof_ocaml_orm_col_info_byte_offset(value _unit) {
   CAMLparam1(_unit);
-  (void)_unit;
   CAMLreturn(Val_long((long)offsetof(struct ocaml_orm_col_info, byte_offset)));
 }
 
@@ -1686,7 +1681,6 @@ value cdd_ocaml_offsetof_ocaml_orm_col_info_byte_size(value _unit);
  */
 value cdd_ocaml_offsetof_ocaml_orm_col_info_byte_size(value _unit) {
   CAMLparam1(_unit);
-  (void)_unit;
   CAMLreturn(Val_long((long)offsetof(struct ocaml_orm_col_info, byte_size)));
 }
 
@@ -1700,7 +1694,6 @@ value cdd_ocaml_offsetof_ocaml_orm_col_info_precision(value _unit);
  */
 value cdd_ocaml_offsetof_ocaml_orm_col_info_precision(value _unit) {
   CAMLparam1(_unit);
-  (void)_unit;
   CAMLreturn(Val_long((long)offsetof(struct ocaml_orm_col_info, precision)));
 }
 
@@ -1714,7 +1707,6 @@ value cdd_ocaml_offsetof_ocaml_orm_col_info_scale(value _unit);
  */
 value cdd_ocaml_offsetof_ocaml_orm_col_info_scale(value _unit) {
   CAMLparam1(_unit);
-  (void)_unit;
   CAMLreturn(Val_long((long)offsetof(struct ocaml_orm_col_info, scale)));
 }
 
@@ -1728,7 +1720,6 @@ value cdd_ocaml_offsetof_ocaml_orm_col_info_is_signed(value _unit);
  */
 value cdd_ocaml_offsetof_ocaml_orm_col_info_is_signed(value _unit) {
   CAMLparam1(_unit);
-  (void)_unit;
   CAMLreturn(Val_long((long)offsetof(struct ocaml_orm_col_info, is_signed)));
 }
 
@@ -1742,7 +1733,6 @@ value cdd_ocaml_offsetof_ocaml_orm_col_info_is_nullable(value _unit);
  */
 value cdd_ocaml_offsetof_ocaml_orm_col_info_is_nullable(value _unit) {
   CAMLparam1(_unit);
-  (void)_unit;
   CAMLreturn(Val_long((long)offsetof(struct ocaml_orm_col_info, is_nullable)));
 }
 
@@ -1756,7 +1746,6 @@ value cdd_ocaml_offsetof_ocaml_orm_col_info_is_pk(value _unit);
  */
 value cdd_ocaml_offsetof_ocaml_orm_col_info_is_pk(value _unit) {
   CAMLparam1(_unit);
-  (void)_unit;
   CAMLreturn(Val_long((long)offsetof(struct ocaml_orm_col_info, is_pk)));
 }
 
@@ -1770,7 +1759,6 @@ value cdd_ocaml_offsetof_ocaml_orm_col_info_condition_cnt(value _unit);
  */
 value cdd_ocaml_offsetof_ocaml_orm_col_info_condition_cnt(value _unit) {
   CAMLparam1(_unit);
-  (void)_unit;
   CAMLreturn(Val_long((long)offsetof(struct ocaml_orm_col_info, condition_cnt)));
 }
 
@@ -1781,10 +1769,7 @@ value cdd_ocaml_offsetof_ocaml_orm_col_info_condition_cnt(value _unit) {
  */
 static value cdd_c_to_ml_ocaml_orm_pool_stats(const struct ocaml_orm_pool_stats *src) {
   CAMLparam0();
-  CAMLlocal3(_rec, _fv, _arr);
-  size_t _ai;
-  (void)_arr;
-  (void)_ai;
+  CAMLlocal2(_rec, _fv);
   _rec = caml_alloc_tuple(5u);
     _fv = caml_copy_int64((int64_t)(src->active_conns));
   Store_field(_rec, 0u, _fv);
@@ -1808,8 +1793,6 @@ static value cdd_c_to_ml_ocaml_orm_decimal_pod(const struct ocaml_orm_decimal_po
   CAMLparam0();
   CAMLlocal3(_rec, _fv, _arr);
   size_t _ai;
-  (void)_arr;
-  (void)_ai;
   _rec = caml_alloc_tuple(4u);
   _arr = caml_alloc_tuple(4u);
   for (_ai = 0; _ai < 4u; _ai++) {
@@ -1833,7 +1816,6 @@ static value cdd_c_to_ml_ocaml_orm_decimal_pod(const struct ocaml_orm_decimal_po
  */
 static void cdd_ml_to_c_ocaml_orm_decimal_pod(value v, struct ocaml_orm_decimal_pod *dst) {
   size_t _ai;
-  (void)_ai;
   memset(dst, 0, sizeof(*dst));
   for (_ai = 0; _ai < 4u; _ai++) {
   dst->limbs[_ai] = (uint32_t)Int64_val(Field(Field(v, 0u), _ai));
@@ -1850,10 +1832,7 @@ static void cdd_ml_to_c_ocaml_orm_decimal_pod(value v, struct ocaml_orm_decimal_
  */
 static value cdd_c_to_ml_ocaml_orm_cpy_info(const struct ocaml_orm_cpy_info *src) {
   CAMLparam0();
-  CAMLlocal3(_rec, _fv, _arr);
-  size_t _ai;
-  (void)_arr;
-  (void)_ai;
+  CAMLlocal2(_rec, _fv);
   _rec = caml_alloc_tuple(5u);
   _fv = caml_copy_string(src->record_name);
   Store_field(_rec, 0u, _fv);
@@ -1875,10 +1854,7 @@ static value cdd_c_to_ml_ocaml_orm_cpy_info(const struct ocaml_orm_cpy_info *src
  */
 static value cdd_c_to_ml_ocaml_orm_col_info(const struct ocaml_orm_col_info *src) {
   CAMLparam0();
-  CAMLlocal3(_rec, _fv, _arr);
-  size_t _ai;
-  (void)_arr;
-  (void)_ai;
+  CAMLlocal2(_rec, _fv);
   _rec = caml_alloc_tuple(12u);
   _fv = caml_copy_string(src->name);
   Store_field(_rec, 0u, _fv);
@@ -1917,12 +1893,10 @@ value cdd_ocaml_nat_ocaml_orm_error_to_string(value _p0);
  */
 value cdd_ocaml_nat_ocaml_orm_error_to_string(value _p0) {
   CAMLparam1(_p0);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   ocaml_orm_error_t _in_0;
   const char * _out_1 = (const char *)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (ocaml_orm_error_t)Long_val(_p0);
   _rc = ocaml_orm_error_to_string(_in_0, &_out_1);
   if ((int)_rc != 0) {
@@ -1948,12 +1922,10 @@ value cdd_ocaml_nat_ocaml_orm_error_from_c_orm(value _p0);
  */
 value cdd_ocaml_nat_ocaml_orm_error_from_c_orm(value _p0) {
   CAMLparam1(_p0);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   int32_t _in_0;
   ocaml_orm_error_t _out_1 = (ocaml_orm_error_t)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (int32_t)Int32_val(_p0);
   _rc = ocaml_orm_error_from_c_orm(_in_0, &_out_1);
   if ((int)_rc != 0) {
@@ -1979,11 +1951,9 @@ value cdd_ocaml_nat_ocaml_orm_test_set_fail_alloc_at(value _p0);
  */
 value cdd_ocaml_nat_ocaml_orm_test_set_fail_alloc_at(value _p0) {
   CAMLparam1(_p0);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   int32_t _in_0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (int32_t)Int32_val(_p0);
   _rc = ocaml_orm_test_set_fail_alloc_at(_in_0);
   if ((int)_rc != 0) {
@@ -2006,12 +1976,9 @@ value cdd_ocaml_nat_ocaml_orm_test_reset_alloc(value _unit);
  */
 value cdd_ocaml_nat_ocaml_orm_test_reset_alloc(value _unit) {
   CAMLparam1(_unit);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   int64_t _out_0 = (int64_t)0;
-  (void)_tup;
-  (void)_vtmp;
-  (void)_unit;
   _rc = ocaml_orm_test_reset_alloc(&_out_0);
   if ((int)_rc != 0) {
     _res = caml_alloc(1u, 1);
@@ -2036,12 +2003,9 @@ value cdd_ocaml_nat_ocaml_orm_version(value _unit);
  */
 value cdd_ocaml_nat_ocaml_orm_version(value _unit) {
   CAMLparam1(_unit);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   const char * _out_0 = (const char *)0;
-  (void)_tup;
-  (void)_vtmp;
-  (void)_unit;
   _rc = ocaml_orm_version(&_out_0);
   if ((int)_rc != 0) {
     _res = caml_alloc(1u, 1);
@@ -2066,12 +2030,10 @@ value cdd_ocaml_nat_ocaml_orm_connect(value _p0);
  */
 value cdd_ocaml_nat_ocaml_orm_connect(value _p0) {
   CAMLparam1(_p0);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   char *_in_0 = NULL;
   struct ocaml_orm_db * _out_1 = (struct ocaml_orm_db *)0;
-  (void)_tup;
-  (void)_vtmp;
   {
     size_t _slen = caml_string_length(_p0);
     _in_0 = (char *)CDD_OCAML_MALLOC(_slen + 1u);
@@ -2107,11 +2069,9 @@ value cdd_ocaml_nat_ocaml_orm_disconnect(value _p0);
  */
 value cdd_ocaml_nat_ocaml_orm_disconnect(value _p0) {
   CAMLparam1(_p0);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_db * _in_0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p0);
   caml_release_runtime_system();
   _rc = ocaml_orm_disconnect(_in_0);
@@ -2140,12 +2100,10 @@ value cdd_ocaml_nat_ocaml_orm_db_is_open(value _p0);
  */
 value cdd_ocaml_nat_ocaml_orm_db_is_open(value _p0) {
   CAMLparam1(_p0);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   const struct ocaml_orm_db * _in_0;
   int32_t _out_1 = (int32_t)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (const struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p0);
   _rc = ocaml_orm_db_is_open(_in_0, &_out_1);
   if ((int)_rc != 0) {
@@ -2172,12 +2130,10 @@ value cdd_ocaml_nat_ocaml_orm_exec_raw(value _p0, value _p1);
  */
 value cdd_ocaml_nat_ocaml_orm_exec_raw(value _p0, value _p1) {
   CAMLparam2(_p0, _p1);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_db * _in_0;
   char *_in_1 = NULL;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p0);
   {
     size_t _slen = caml_string_length(_p1);
@@ -2211,12 +2167,10 @@ value cdd_ocaml_nat_ocaml_orm_last_insert_rowid(value _p0);
  */
 value cdd_ocaml_nat_ocaml_orm_last_insert_rowid(value _p0) {
   CAMLparam1(_p0);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_db * _in_0;
   int64_t _out_1 = (int64_t)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p0);
   _rc = ocaml_orm_last_insert_rowid(_in_0, &_out_1);
   if ((int)_rc != 0) {
@@ -2243,13 +2197,11 @@ value cdd_ocaml_nat_ocaml_orm_escape_string(value _p0, value _p1);
  */
 value cdd_ocaml_nat_ocaml_orm_escape_string(value _p0, value _p1) {
   CAMLparam2(_p0, _p1);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_db * _in_0;
   char *_in_1 = NULL;
   char * _out_2 = (char *)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p0);
   {
     size_t _slen = caml_string_length(_p1);
@@ -2285,12 +2237,10 @@ value cdd_ocaml_nat_ocaml_orm_last_error(value _p0);
  */
 value cdd_ocaml_nat_ocaml_orm_last_error(value _p0) {
   CAMLparam1(_p0);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_db * _in_0;
   const char * _out_1 = (const char *)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p0);
   _rc = ocaml_orm_last_error(_in_0, &_out_1);
   if ((int)_rc != 0) {
@@ -2316,12 +2266,10 @@ value cdd_ocaml_nat_ocaml_orm_last_trace(value _p0);
  */
 value cdd_ocaml_nat_ocaml_orm_last_trace(value _p0) {
   CAMLparam1(_p0);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_db * _in_0;
   const char * _out_1 = (const char *)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p0);
   _rc = ocaml_orm_last_trace(_in_0, &_out_1);
   if ((int)_rc != 0) {
@@ -2348,12 +2296,10 @@ value cdd_ocaml_nat_ocaml_orm_enable_stmt_cache(value _p0, value _p1);
  */
 value cdd_ocaml_nat_ocaml_orm_enable_stmt_cache(value _p0, value _p1) {
   CAMLparam2(_p0, _p1);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_db * _in_0;
   size_t _in_1;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p0);
   _in_1 = (size_t)Long_val(_p1);
   _rc = ocaml_orm_enable_stmt_cache(_in_0, _in_1);
@@ -2377,11 +2323,9 @@ value cdd_ocaml_nat_ocaml_orm_disable_stmt_cache(value _p0);
  */
 value cdd_ocaml_nat_ocaml_orm_disable_stmt_cache(value _p0) {
   CAMLparam1(_p0);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_db * _in_0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p0);
   _rc = ocaml_orm_disable_stmt_cache(_in_0);
   if ((int)_rc != 0) {
@@ -2404,11 +2348,9 @@ value cdd_ocaml_nat_ocaml_orm_session_enable_identity_map(value _p0);
  */
 value cdd_ocaml_nat_ocaml_orm_session_enable_identity_map(value _p0) {
   CAMLparam1(_p0);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_db * _in_0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p0);
   _rc = ocaml_orm_session_enable_identity_map(_in_0);
   if ((int)_rc != 0) {
@@ -2431,11 +2373,9 @@ value cdd_ocaml_nat_ocaml_orm_session_sync(value _p0);
  */
 value cdd_ocaml_nat_ocaml_orm_session_sync(value _p0) {
   CAMLparam1(_p0);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_db * _in_0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p0);
   _rc = ocaml_orm_session_sync(_in_0);
   if ((int)_rc != 0) {
@@ -2460,13 +2400,11 @@ value cdd_ocaml_nat_ocaml_orm_set_timezone(value _p0, value _p1, value _p2);
  */
 value cdd_ocaml_nat_ocaml_orm_set_timezone(value _p0, value _p1, value _p2) {
   CAMLparam3(_p0, _p1, _p2);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_db * _in_0;
   int32_t _in_1;
   char *_in_2 = NULL;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p0);
   _in_1 = (int32_t)Int32_val(_p1);
   {
@@ -2504,8 +2442,6 @@ value cdd_ocaml_nat_ocaml_orm_get_timezone(value _p0) {
   const struct ocaml_orm_db * _in_0;
   int32_t _out_1 = (int32_t)0;
   const char * _out_2 = (const char *)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (const struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p0);
   _rc = ocaml_orm_get_timezone(_in_0, &_out_1, &_out_2);
   if ((int)_rc != 0) {
@@ -2538,12 +2474,10 @@ value cdd_ocaml_nat_ocaml_orm_set_slow_query_ms(value _p0, value _p1);
  */
 value cdd_ocaml_nat_ocaml_orm_set_slow_query_ms(value _p0, value _p1) {
   CAMLparam2(_p0, _p1);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_db * _in_0;
   int32_t _in_1;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p0);
   _in_1 = (int32_t)Int32_val(_p1);
   _rc = ocaml_orm_set_slow_query_ms(_in_0, _in_1);
@@ -2570,15 +2504,13 @@ value cdd_ocaml_nat_ocaml_orm_pool_create(value _p0, value _p1, value _p2, value
  */
 value cdd_ocaml_nat_ocaml_orm_pool_create(value _p0, value _p1, value _p2, value _p3) {
   CAMLparam4(_p0, _p1, _p2, _p3);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   char *_in_0 = NULL;
   int32_t _in_1;
   int32_t _in_2;
   int32_t _in_3;
   struct ocaml_orm_pool * _out_4 = (struct ocaml_orm_pool *)0;
-  (void)_tup;
-  (void)_vtmp;
   {
     size_t _slen = caml_string_length(_p0);
     _in_0 = (char *)CDD_OCAML_MALLOC(_slen + 1u);
@@ -2617,12 +2549,10 @@ value cdd_ocaml_nat_ocaml_orm_pool_acquire(value _p0);
  */
 value cdd_ocaml_nat_ocaml_orm_pool_acquire(value _p0) {
   CAMLparam1(_p0);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_pool * _in_0;
   struct ocaml_orm_db * _out_1 = (struct ocaml_orm_db *)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_pool *)cdd_unbox_ocaml_orm_pool(_p0);
   caml_release_runtime_system();
   _rc = ocaml_orm_pool_acquire(_in_0, &_out_1);
@@ -2651,12 +2581,10 @@ value cdd_ocaml_nat_ocaml_orm_pool_release(value _p0, value _p1);
  */
 value cdd_ocaml_nat_ocaml_orm_pool_release(value _p0, value _p1) {
   CAMLparam2(_p0, _p1);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_pool * _in_0;
   struct ocaml_orm_db * _in_1;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_pool *)cdd_unbox_ocaml_orm_pool(_p0);
   _in_1 = (struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p1);
   caml_release_runtime_system();
@@ -2682,12 +2610,10 @@ value cdd_ocaml_nat_ocaml_orm_pool_telemetry(value _p0);
  */
 value cdd_ocaml_nat_ocaml_orm_pool_telemetry(value _p0) {
   CAMLparam1(_p0);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_pool * _in_0;
   struct ocaml_orm_pool_stats _out_1;
-  (void)_tup;
-  (void)_vtmp;
   memset(&_out_1, 0, sizeof(_out_1));
   _in_0 = (struct ocaml_orm_pool *)cdd_unbox_ocaml_orm_pool(_p0);
   _rc = ocaml_orm_pool_telemetry(_in_0, &_out_1);
@@ -2714,11 +2640,9 @@ value cdd_ocaml_nat_ocaml_orm_pool_destroy(value _p0);
  */
 value cdd_ocaml_nat_ocaml_orm_pool_destroy(value _p0) {
   CAMLparam1(_p0);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_pool * _in_0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_pool *)cdd_unbox_ocaml_orm_pool(_p0);
   caml_release_runtime_system();
   _rc = ocaml_orm_pool_destroy(_in_0);
@@ -2747,11 +2671,9 @@ value cdd_ocaml_nat_ocaml_orm_tx_begin(value _p0);
  */
 value cdd_ocaml_nat_ocaml_orm_tx_begin(value _p0) {
   CAMLparam1(_p0);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_db * _in_0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p0);
   caml_release_runtime_system();
   _rc = ocaml_orm_tx_begin(_in_0);
@@ -2776,11 +2698,9 @@ value cdd_ocaml_nat_ocaml_orm_tx_commit(value _p0);
  */
 value cdd_ocaml_nat_ocaml_orm_tx_commit(value _p0) {
   CAMLparam1(_p0);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_db * _in_0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p0);
   caml_release_runtime_system();
   _rc = ocaml_orm_tx_commit(_in_0);
@@ -2805,11 +2725,9 @@ value cdd_ocaml_nat_ocaml_orm_tx_rollback(value _p0);
  */
 value cdd_ocaml_nat_ocaml_orm_tx_rollback(value _p0) {
   CAMLparam1(_p0);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_db * _in_0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p0);
   caml_release_runtime_system();
   _rc = ocaml_orm_tx_rollback(_in_0);
@@ -2835,12 +2753,10 @@ value cdd_ocaml_nat_ocaml_orm_tx_savepoint(value _p0, value _p1);
  */
 value cdd_ocaml_nat_ocaml_orm_tx_savepoint(value _p0, value _p1) {
   CAMLparam2(_p0, _p1);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_db * _in_0;
   char *_in_1 = NULL;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p0);
   {
     size_t _slen = caml_string_length(_p1);
@@ -2875,12 +2791,10 @@ value cdd_ocaml_nat_ocaml_orm_tx_release_savepoint(value _p0, value _p1);
  */
 value cdd_ocaml_nat_ocaml_orm_tx_release_savepoint(value _p0, value _p1) {
   CAMLparam2(_p0, _p1);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_db * _in_0;
   char *_in_1 = NULL;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p0);
   {
     size_t _slen = caml_string_length(_p1);
@@ -2915,12 +2829,10 @@ value cdd_ocaml_nat_ocaml_orm_tx_rollback_to_savepoint(value _p0, value _p1);
  */
 value cdd_ocaml_nat_ocaml_orm_tx_rollback_to_savepoint(value _p0, value _p1) {
   CAMLparam2(_p0, _p1);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_db * _in_0;
   char *_in_1 = NULL;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p0);
   {
     size_t _slen = caml_string_length(_p1);
@@ -2955,13 +2867,11 @@ value cdd_ocaml_nat_ocaml_orm_stmt_prepare(value _p0, value _p1);
  */
 value cdd_ocaml_nat_ocaml_orm_stmt_prepare(value _p0, value _p1) {
   CAMLparam2(_p0, _p1);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_db * _in_0;
   char *_in_1 = NULL;
   struct ocaml_orm_stmt * _out_2 = (struct ocaml_orm_stmt *)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p0);
   {
     size_t _slen = caml_string_length(_p1);
@@ -2999,13 +2909,11 @@ value cdd_ocaml_nat_ocaml_orm_stmt_prepare_cached(value _p0, value _p1);
  */
 value cdd_ocaml_nat_ocaml_orm_stmt_prepare_cached(value _p0, value _p1) {
   CAMLparam2(_p0, _p1);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_db * _in_0;
   char *_in_1 = NULL;
   struct ocaml_orm_stmt * _out_2 = (struct ocaml_orm_stmt *)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p0);
   {
     size_t _slen = caml_string_length(_p1);
@@ -3042,12 +2950,10 @@ value cdd_ocaml_nat_ocaml_orm_stmt_step(value _p0);
  */
 value cdd_ocaml_nat_ocaml_orm_stmt_step(value _p0) {
   CAMLparam1(_p0);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_stmt * _in_0;
   int32_t _out_1 = (int32_t)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_stmt *)cdd_unbox_ocaml_orm_stmt(_p0);
   caml_release_runtime_system();
   _rc = ocaml_orm_stmt_step(_in_0, &_out_1);
@@ -3075,11 +2981,9 @@ value cdd_ocaml_nat_ocaml_orm_stmt_reset(value _p0);
  */
 value cdd_ocaml_nat_ocaml_orm_stmt_reset(value _p0) {
   CAMLparam1(_p0);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_stmt * _in_0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_stmt *)cdd_unbox_ocaml_orm_stmt(_p0);
   _rc = ocaml_orm_stmt_reset(_in_0);
   if ((int)_rc != 0) {
@@ -3102,11 +3006,9 @@ value cdd_ocaml_nat_ocaml_orm_stmt_finalize(value _p0);
  */
 value cdd_ocaml_nat_ocaml_orm_stmt_finalize(value _p0) {
   CAMLparam1(_p0);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_stmt * _in_0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_stmt *)cdd_unbox_ocaml_orm_stmt(_p0);
   _rc = ocaml_orm_stmt_finalize(_in_0);
   {
@@ -3134,12 +3036,10 @@ value cdd_ocaml_nat_ocaml_orm_stmt_bind_null(value _p0, value _p1);
  */
 value cdd_ocaml_nat_ocaml_orm_stmt_bind_null(value _p0, value _p1) {
   CAMLparam2(_p0, _p1);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_stmt * _in_0;
   int32_t _in_1;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_stmt *)cdd_unbox_ocaml_orm_stmt(_p0);
   _in_1 = (int32_t)Int32_val(_p1);
   _rc = ocaml_orm_stmt_bind_null(_in_0, _in_1);
@@ -3165,13 +3065,11 @@ value cdd_ocaml_nat_ocaml_orm_stmt_bind_bool(value _p0, value _p1, value _p2);
  */
 value cdd_ocaml_nat_ocaml_orm_stmt_bind_bool(value _p0, value _p1, value _p2) {
   CAMLparam3(_p0, _p1, _p2);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_stmt * _in_0;
   int32_t _in_1;
   int32_t _in_2;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_stmt *)cdd_unbox_ocaml_orm_stmt(_p0);
   _in_1 = (int32_t)Int32_val(_p1);
   _in_2 = (int32_t)Int32_val(_p2);
@@ -3198,13 +3096,11 @@ value cdd_ocaml_nat_ocaml_orm_stmt_bind_i32(value _p0, value _p1, value _p2);
  */
 value cdd_ocaml_nat_ocaml_orm_stmt_bind_i32(value _p0, value _p1, value _p2) {
   CAMLparam3(_p0, _p1, _p2);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_stmt * _in_0;
   int32_t _in_1;
   int32_t _in_2;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_stmt *)cdd_unbox_ocaml_orm_stmt(_p0);
   _in_1 = (int32_t)Int32_val(_p1);
   _in_2 = (int32_t)Int32_val(_p2);
@@ -3231,13 +3127,11 @@ value cdd_ocaml_nat_ocaml_orm_stmt_bind_i64(value _p0, value _p1, value _p2);
  */
 value cdd_ocaml_nat_ocaml_orm_stmt_bind_i64(value _p0, value _p1, value _p2) {
   CAMLparam3(_p0, _p1, _p2);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_stmt * _in_0;
   int32_t _in_1;
   int64_t _in_2;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_stmt *)cdd_unbox_ocaml_orm_stmt(_p0);
   _in_1 = (int32_t)Int32_val(_p1);
   _in_2 = (int64_t)Int64_val(_p2);
@@ -3264,13 +3158,11 @@ value cdd_ocaml_nat_ocaml_orm_stmt_bind_f64(value _p0, value _p1, value _p2);
  */
 value cdd_ocaml_nat_ocaml_orm_stmt_bind_f64(value _p0, value _p1, value _p2) {
   CAMLparam3(_p0, _p1, _p2);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_stmt * _in_0;
   int32_t _in_1;
   double _in_2;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_stmt *)cdd_unbox_ocaml_orm_stmt(_p0);
   _in_1 = (int32_t)Int32_val(_p1);
   _in_2 = (double)Double_val(_p2);
@@ -3298,14 +3190,12 @@ value cdd_ocaml_nat_ocaml_orm_stmt_bind_text(value _p0, value _p1, value _p2, va
  */
 value cdd_ocaml_nat_ocaml_orm_stmt_bind_text(value _p0, value _p1, value _p2, value _p3) {
   CAMLparam4(_p0, _p1, _p2, _p3);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_stmt * _in_0;
   int32_t _in_1;
   char *_in_2 = NULL;
   size_t _in_3;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_stmt *)cdd_unbox_ocaml_orm_stmt(_p0);
   _in_1 = (int32_t)Int32_val(_p1);
   {
@@ -3342,14 +3232,12 @@ value cdd_ocaml_nat_ocaml_orm_stmt_bind_blob(value _p0, value _p1, value _p2, va
  */
 value cdd_ocaml_nat_ocaml_orm_stmt_bind_blob(value _p0, value _p1, value _p2, value _p3) {
   CAMLparam4(_p0, _p1, _p2, _p3);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_stmt * _in_0;
   int32_t _in_1;
   uint8_t *_in_2 = NULL;
   size_t _in_3;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_stmt *)cdd_unbox_ocaml_orm_stmt(_p0);
   _in_1 = (int32_t)Int32_val(_p1);
   {
@@ -3386,14 +3274,12 @@ value cdd_ocaml_nat_ocaml_orm_stmt_bind_bigblob(value _p0, value _p1, value _p2,
  */
 value cdd_ocaml_nat_ocaml_orm_stmt_bind_bigblob(value _p0, value _p1, value _p2, value _p3) {
   CAMLparam4(_p0, _p1, _p2, _p3);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_stmt * _in_0;
   int32_t _in_1;
   const ocaml_orm_bigbytes_t * _in_2;
   size_t _in_3;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_stmt *)cdd_unbox_ocaml_orm_stmt(_p0);
   _in_1 = (int32_t)Int32_val(_p1);
   _in_2 = (const ocaml_orm_bigbytes_t *)Caml_ba_data_val(_p2);
@@ -3421,13 +3307,11 @@ value cdd_ocaml_nat_ocaml_orm_stmt_bind_decimal(value _p0, value _p1, value _p2)
  */
 value cdd_ocaml_nat_ocaml_orm_stmt_bind_decimal(value _p0, value _p1, value _p2) {
   CAMLparam3(_p0, _p1, _p2);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_stmt * _in_0;
   int32_t _in_1;
   struct ocaml_orm_decimal_pod _in_2;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_stmt *)cdd_unbox_ocaml_orm_stmt(_p0);
   _in_1 = (int32_t)Int32_val(_p1);
   cdd_ml_to_c_ocaml_orm_decimal_pod(_p2, &_in_2);
@@ -3452,12 +3336,10 @@ value cdd_ocaml_nat_ocaml_orm_stmt_col_count(value _p0);
  */
 value cdd_ocaml_nat_ocaml_orm_stmt_col_count(value _p0) {
   CAMLparam1(_p0);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_stmt * _in_0;
   int32_t _out_1 = (int32_t)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_stmt *)cdd_unbox_ocaml_orm_stmt(_p0);
   _rc = ocaml_orm_stmt_col_count(_in_0, &_out_1);
   if ((int)_rc != 0) {
@@ -3484,13 +3366,11 @@ value cdd_ocaml_nat_ocaml_orm_stmt_col_name(value _p0, value _p1);
  */
 value cdd_ocaml_nat_ocaml_orm_stmt_col_name(value _p0, value _p1) {
   CAMLparam2(_p0, _p1);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_stmt * _in_0;
   int32_t _in_1;
   const char * _out_2 = (const char *)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_stmt *)cdd_unbox_ocaml_orm_stmt(_p0);
   _in_1 = (int32_t)Int32_val(_p1);
   _rc = ocaml_orm_stmt_col_name(_in_0, _in_1, &_out_2);
@@ -3518,13 +3398,11 @@ value cdd_ocaml_nat_ocaml_orm_stmt_col_is_null(value _p0, value _p1);
  */
 value cdd_ocaml_nat_ocaml_orm_stmt_col_is_null(value _p0, value _p1) {
   CAMLparam2(_p0, _p1);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_stmt * _in_0;
   int32_t _in_1;
   int32_t _out_2 = (int32_t)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_stmt *)cdd_unbox_ocaml_orm_stmt(_p0);
   _in_1 = (int32_t)Int32_val(_p1);
   _rc = ocaml_orm_stmt_col_is_null(_in_0, _in_1, &_out_2);
@@ -3552,13 +3430,11 @@ value cdd_ocaml_nat_ocaml_orm_stmt_col_bool(value _p0, value _p1);
  */
 value cdd_ocaml_nat_ocaml_orm_stmt_col_bool(value _p0, value _p1) {
   CAMLparam2(_p0, _p1);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_stmt * _in_0;
   int32_t _in_1;
   int32_t _out_2 = (int32_t)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_stmt *)cdd_unbox_ocaml_orm_stmt(_p0);
   _in_1 = (int32_t)Int32_val(_p1);
   _rc = ocaml_orm_stmt_col_bool(_in_0, _in_1, &_out_2);
@@ -3586,13 +3462,11 @@ value cdd_ocaml_nat_ocaml_orm_stmt_col_i32(value _p0, value _p1);
  */
 value cdd_ocaml_nat_ocaml_orm_stmt_col_i32(value _p0, value _p1) {
   CAMLparam2(_p0, _p1);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_stmt * _in_0;
   int32_t _in_1;
   int32_t _out_2 = (int32_t)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_stmt *)cdd_unbox_ocaml_orm_stmt(_p0);
   _in_1 = (int32_t)Int32_val(_p1);
   _rc = ocaml_orm_stmt_col_i32(_in_0, _in_1, &_out_2);
@@ -3620,13 +3494,11 @@ value cdd_ocaml_nat_ocaml_orm_stmt_col_i64(value _p0, value _p1);
  */
 value cdd_ocaml_nat_ocaml_orm_stmt_col_i64(value _p0, value _p1) {
   CAMLparam2(_p0, _p1);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_stmt * _in_0;
   int32_t _in_1;
   int64_t _out_2 = (int64_t)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_stmt *)cdd_unbox_ocaml_orm_stmt(_p0);
   _in_1 = (int32_t)Int32_val(_p1);
   _rc = ocaml_orm_stmt_col_i64(_in_0, _in_1, &_out_2);
@@ -3654,13 +3526,11 @@ value cdd_ocaml_nat_ocaml_orm_stmt_col_f64(value _p0, value _p1);
  */
 value cdd_ocaml_nat_ocaml_orm_stmt_col_f64(value _p0, value _p1) {
   CAMLparam2(_p0, _p1);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_stmt * _in_0;
   int32_t _in_1;
   double _out_2 = (double)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_stmt *)cdd_unbox_ocaml_orm_stmt(_p0);
   _in_1 = (int32_t)Int32_val(_p1);
   _rc = ocaml_orm_stmt_col_f64(_in_0, _in_1, &_out_2);
@@ -3688,13 +3558,11 @@ value cdd_ocaml_nat_ocaml_orm_stmt_col_text(value _p0, value _p1);
  */
 value cdd_ocaml_nat_ocaml_orm_stmt_col_text(value _p0, value _p1) {
   CAMLparam2(_p0, _p1);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_stmt * _in_0;
   int32_t _in_1;
   const char * _out_2 = (const char *)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_stmt *)cdd_unbox_ocaml_orm_stmt(_p0);
   _in_1 = (int32_t)Int32_val(_p1);
   _rc = ocaml_orm_stmt_col_text(_in_0, _in_1, &_out_2);
@@ -3722,14 +3590,12 @@ value cdd_ocaml_nat_ocaml_orm_stmt_col_blob(value _p0, value _p1);
  */
 value cdd_ocaml_nat_ocaml_orm_stmt_col_blob(value _p0, value _p1) {
   CAMLparam2(_p0, _p1);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_stmt * _in_0;
   int32_t _in_1;
   uint8_t *_out_2 = NULL;
   size_t _out_3 = 0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_stmt *)cdd_unbox_ocaml_orm_stmt(_p0);
   _in_1 = (int32_t)Int32_val(_p1);
   _rc = ocaml_orm_stmt_col_blob(_in_0, _in_1, &_out_2, &_out_3);
@@ -3760,15 +3626,13 @@ value cdd_ocaml_nat_ocaml_orm_stmt_col_bigblob_into(value _p0, value _p1, value 
  */
 value cdd_ocaml_nat_ocaml_orm_stmt_col_bigblob_into(value _p0, value _p1, value _p2, value _p3) {
   CAMLparam4(_p0, _p1, _p2, _p3);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_stmt * _in_0;
   int32_t _in_1;
   ocaml_orm_bigbytes_t * _in_2;
   size_t _in_3;
   size_t _out_4 = (size_t)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_stmt *)cdd_unbox_ocaml_orm_stmt(_p0);
   _in_1 = (int32_t)Int32_val(_p1);
   _in_2 = (ocaml_orm_bigbytes_t *)Caml_ba_data_val(_p2);
@@ -3798,13 +3662,11 @@ value cdd_ocaml_nat_ocaml_orm_stmt_col_decimal(value _p0, value _p1);
  */
 value cdd_ocaml_nat_ocaml_orm_stmt_col_decimal(value _p0, value _p1) {
   CAMLparam2(_p0, _p1);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_stmt * _in_0;
   int32_t _in_1;
   struct ocaml_orm_decimal_pod _out_2;
-  (void)_tup;
-  (void)_vtmp;
   memset(&_out_2, 0, sizeof(_out_2));
   _in_0 = (struct ocaml_orm_stmt *)cdd_unbox_ocaml_orm_stmt(_p0);
   _in_1 = (int32_t)Int32_val(_p1);
@@ -3832,12 +3694,10 @@ value cdd_ocaml_nat_ocaml_orm_schema_new(value _p0);
  */
 value cdd_ocaml_nat_ocaml_orm_schema_new(value _p0) {
   CAMLparam1(_p0);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   char *_in_0 = NULL;
   struct ocaml_orm_schema * _out_1 = (struct ocaml_orm_schema *)0;
-  (void)_tup;
-  (void)_vtmp;
   {
     size_t _slen = caml_string_length(_p0);
     _in_0 = (char *)CDD_OCAML_MALLOC(_slen + 1u);
@@ -3879,7 +3739,7 @@ value cdd_ocaml_nat_ocaml_orm_schema_add_col(value _p0, value _p1, value _p2, va
 value cdd_ocaml_nat_ocaml_orm_schema_add_col(value _p0, value _p1, value _p2, value _p3, value _p4, value _p5, value _p6, value _p7) {
   CAMLparam5(_p0, _p1, _p2, _p3, _p4);
   CAMLxparam3(_p5, _p6, _p7);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_schema * _in_0;
   char *_in_1 = NULL;
@@ -3890,8 +3750,6 @@ value cdd_ocaml_nat_ocaml_orm_schema_add_col(value _p0, value _p1, value _p2, va
   int32_t _in_6;
   int32_t _in_7;
   int32_t _out_8 = (int32_t)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_schema *)cdd_unbox_ocaml_orm_schema(_p0);
   {
     size_t _slen = caml_string_length(_p1);
@@ -3932,7 +3790,8 @@ value cdd_ocaml_nat_ocaml_orm_schema_add_col_byte(value *argv, int argn);
  * @return Marshaled OCaml result value.
  */
 value cdd_ocaml_nat_ocaml_orm_schema_add_col_byte(value *argv, int argn) {
-  (void)argn;
+  if (argn < 8)
+    return Val_unit;
   return cdd_ocaml_nat_ocaml_orm_schema_add_col(argv[0], argv[1], argv[2], argv[3], argv[4], argv[5], argv[6], argv[7]);
 }
 
@@ -3947,12 +3806,10 @@ value cdd_ocaml_nat_ocaml_orm_schema_set_version_col(value _p0, value _p1);
  */
 value cdd_ocaml_nat_ocaml_orm_schema_set_version_col(value _p0, value _p1) {
   CAMLparam2(_p0, _p1);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_schema * _in_0;
   int32_t _in_1;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_schema *)cdd_unbox_ocaml_orm_schema(_p0);
   _in_1 = (int32_t)Int32_val(_p1);
   _rc = ocaml_orm_schema_set_version_col(_in_0, _in_1);
@@ -3985,7 +3842,7 @@ value cdd_ocaml_nat_ocaml_orm_schema_add_relation(value _p0, value _p1, value _p
 value cdd_ocaml_nat_ocaml_orm_schema_add_relation(value _p0, value _p1, value _p2, value _p3, value _p4, value _p5, value _p6, value _p7, value _p8) {
   CAMLparam5(_p0, _p1, _p2, _p3, _p4);
   CAMLxparam4(_p5, _p6, _p7, _p8);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_schema * _in_0;
   char *_in_1 = NULL;
@@ -3996,8 +3853,6 @@ value cdd_ocaml_nat_ocaml_orm_schema_add_relation(value _p0, value _p1, value _p
   char *_in_6 = NULL;
   char *_in_7 = NULL;
   char *_in_8 = NULL;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_schema *)cdd_unbox_ocaml_orm_schema(_p0);
   {
     size_t _slen = caml_string_length(_p1);
@@ -4076,7 +3931,8 @@ value cdd_ocaml_nat_ocaml_orm_schema_add_relation_byte(value *argv, int argn);
  * @return Marshaled OCaml result value.
  */
 value cdd_ocaml_nat_ocaml_orm_schema_add_relation_byte(value *argv, int argn) {
-  (void)argn;
+  if (argn < 9)
+    return Val_unit;
   return cdd_ocaml_nat_ocaml_orm_schema_add_relation(argv[0], argv[1], argv[2], argv[3], argv[4], argv[5], argv[6], argv[7], argv[8]);
 }
 
@@ -4090,11 +3946,9 @@ value cdd_ocaml_nat_ocaml_orm_schema_seal(value _p0);
  */
 value cdd_ocaml_nat_ocaml_orm_schema_seal(value _p0) {
   CAMLparam1(_p0);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_schema * _in_0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_schema *)cdd_unbox_ocaml_orm_schema(_p0);
   _rc = ocaml_orm_schema_seal(_in_0);
   if ((int)_rc != 0) {
@@ -4117,11 +3971,9 @@ value cdd_ocaml_nat_ocaml_orm_schema_free(value _p0);
  */
 value cdd_ocaml_nat_ocaml_orm_schema_free(value _p0) {
   CAMLparam1(_p0);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_schema * _in_0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_schema *)cdd_unbox_ocaml_orm_schema(_p0);
   _rc = ocaml_orm_schema_free(_in_0);
   {
@@ -4149,13 +4001,11 @@ value cdd_ocaml_nat_ocaml_orm_row_buf_new(value _p0, value _p1);
  */
 value cdd_ocaml_nat_ocaml_orm_row_buf_new(value _p0, value _p1) {
   CAMLparam2(_p0, _p1);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   const struct ocaml_orm_schema * _in_0;
   size_t _in_1;
   struct ocaml_orm_row_buf * _out_2 = (struct ocaml_orm_row_buf *)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (const struct ocaml_orm_schema *)cdd_unbox_ocaml_orm_schema(_p0);
   _in_1 = (size_t)Long_val(_p1);
   _rc = ocaml_orm_row_buf_new(_in_0, _in_1, &_out_2);
@@ -4182,12 +4032,10 @@ value cdd_ocaml_nat_ocaml_orm_row_buf_count(value _p0);
  */
 value cdd_ocaml_nat_ocaml_orm_row_buf_count(value _p0) {
   CAMLparam1(_p0);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   const struct ocaml_orm_row_buf * _in_0;
   size_t _out_1 = (size_t)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (const struct ocaml_orm_row_buf *)cdd_unbox_ocaml_orm_row_buf(_p0);
   _rc = ocaml_orm_row_buf_count(_in_0, &_out_1);
   if ((int)_rc != 0) {
@@ -4213,11 +4061,9 @@ value cdd_ocaml_nat_ocaml_orm_row_buf_free(value _p0);
  */
 value cdd_ocaml_nat_ocaml_orm_row_buf_free(value _p0) {
   CAMLparam1(_p0);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_row_buf * _in_0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_row_buf *)cdd_unbox_ocaml_orm_row_buf(_p0);
   _rc = ocaml_orm_row_buf_free(_in_0);
   {
@@ -4246,13 +4092,11 @@ value cdd_ocaml_nat_ocaml_orm_row_buf_set_null(value _p0, value _p1, value _p2);
  */
 value cdd_ocaml_nat_ocaml_orm_row_buf_set_null(value _p0, value _p1, value _p2) {
   CAMLparam3(_p0, _p1, _p2);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_row_buf * _in_0;
   size_t _in_1;
   int32_t _in_2;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_row_buf *)cdd_unbox_ocaml_orm_row_buf(_p0);
   _in_1 = (size_t)Long_val(_p1);
   _in_2 = (int32_t)Int32_val(_p2);
@@ -4280,14 +4124,12 @@ value cdd_ocaml_nat_ocaml_orm_row_buf_set_bool(value _p0, value _p1, value _p2, 
  */
 value cdd_ocaml_nat_ocaml_orm_row_buf_set_bool(value _p0, value _p1, value _p2, value _p3) {
   CAMLparam4(_p0, _p1, _p2, _p3);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_row_buf * _in_0;
   size_t _in_1;
   int32_t _in_2;
   int32_t _in_3;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_row_buf *)cdd_unbox_ocaml_orm_row_buf(_p0);
   _in_1 = (size_t)Long_val(_p1);
   _in_2 = (int32_t)Int32_val(_p2);
@@ -4316,14 +4158,12 @@ value cdd_ocaml_nat_ocaml_orm_row_buf_set_i32(value _p0, value _p1, value _p2, v
  */
 value cdd_ocaml_nat_ocaml_orm_row_buf_set_i32(value _p0, value _p1, value _p2, value _p3) {
   CAMLparam4(_p0, _p1, _p2, _p3);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_row_buf * _in_0;
   size_t _in_1;
   int32_t _in_2;
   int32_t _in_3;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_row_buf *)cdd_unbox_ocaml_orm_row_buf(_p0);
   _in_1 = (size_t)Long_val(_p1);
   _in_2 = (int32_t)Int32_val(_p2);
@@ -4352,14 +4192,12 @@ value cdd_ocaml_nat_ocaml_orm_row_buf_set_i64(value _p0, value _p1, value _p2, v
  */
 value cdd_ocaml_nat_ocaml_orm_row_buf_set_i64(value _p0, value _p1, value _p2, value _p3) {
   CAMLparam4(_p0, _p1, _p2, _p3);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_row_buf * _in_0;
   size_t _in_1;
   int32_t _in_2;
   int64_t _in_3;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_row_buf *)cdd_unbox_ocaml_orm_row_buf(_p0);
   _in_1 = (size_t)Long_val(_p1);
   _in_2 = (int32_t)Int32_val(_p2);
@@ -4388,14 +4226,12 @@ value cdd_ocaml_nat_ocaml_orm_row_buf_set_f64(value _p0, value _p1, value _p2, v
  */
 value cdd_ocaml_nat_ocaml_orm_row_buf_set_f64(value _p0, value _p1, value _p2, value _p3) {
   CAMLparam4(_p0, _p1, _p2, _p3);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_row_buf * _in_0;
   size_t _in_1;
   int32_t _in_2;
   double _in_3;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_row_buf *)cdd_unbox_ocaml_orm_row_buf(_p0);
   _in_1 = (size_t)Long_val(_p1);
   _in_2 = (int32_t)Int32_val(_p2);
@@ -4424,14 +4260,12 @@ value cdd_ocaml_nat_ocaml_orm_row_buf_set_text(value _p0, value _p1, value _p2, 
  */
 value cdd_ocaml_nat_ocaml_orm_row_buf_set_text(value _p0, value _p1, value _p2, value _p3) {
   CAMLparam4(_p0, _p1, _p2, _p3);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_row_buf * _in_0;
   size_t _in_1;
   int32_t _in_2;
   char *_in_3 = NULL;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_row_buf *)cdd_unbox_ocaml_orm_row_buf(_p0);
   _in_1 = (size_t)Long_val(_p1);
   _in_2 = (int32_t)Int32_val(_p2);
@@ -4469,15 +4303,13 @@ value cdd_ocaml_nat_ocaml_orm_row_buf_set_blob(value _p0, value _p1, value _p2, 
  */
 value cdd_ocaml_nat_ocaml_orm_row_buf_set_blob(value _p0, value _p1, value _p2, value _p3, value _p4) {
   CAMLparam5(_p0, _p1, _p2, _p3, _p4);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_row_buf * _in_0;
   size_t _in_1;
   int32_t _in_2;
   uint8_t *_in_3 = NULL;
   size_t _in_4;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_row_buf *)cdd_unbox_ocaml_orm_row_buf(_p0);
   _in_1 = (size_t)Long_val(_p1);
   _in_2 = (int32_t)Int32_val(_p2);
@@ -4515,14 +4347,12 @@ value cdd_ocaml_nat_ocaml_orm_row_buf_set_decimal(value _p0, value _p1, value _p
  */
 value cdd_ocaml_nat_ocaml_orm_row_buf_set_decimal(value _p0, value _p1, value _p2, value _p3) {
   CAMLparam4(_p0, _p1, _p2, _p3);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_row_buf * _in_0;
   size_t _in_1;
   int32_t _in_2;
   struct ocaml_orm_decimal_pod _in_3;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_row_buf *)cdd_unbox_ocaml_orm_row_buf(_p0);
   _in_1 = (size_t)Long_val(_p1);
   _in_2 = (int32_t)Int32_val(_p2);
@@ -4550,14 +4380,12 @@ value cdd_ocaml_nat_ocaml_orm_row_buf_is_null(value _p0, value _p1, value _p2);
  */
 value cdd_ocaml_nat_ocaml_orm_row_buf_is_null(value _p0, value _p1, value _p2) {
   CAMLparam3(_p0, _p1, _p2);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   const struct ocaml_orm_row_buf * _in_0;
   size_t _in_1;
   int32_t _in_2;
   int32_t _out_3 = (int32_t)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (const struct ocaml_orm_row_buf *)cdd_unbox_ocaml_orm_row_buf(_p0);
   _in_1 = (size_t)Long_val(_p1);
   _in_2 = (int32_t)Int32_val(_p2);
@@ -4587,14 +4415,12 @@ value cdd_ocaml_nat_ocaml_orm_row_buf_get_bool(value _p0, value _p1, value _p2);
  */
 value cdd_ocaml_nat_ocaml_orm_row_buf_get_bool(value _p0, value _p1, value _p2) {
   CAMLparam3(_p0, _p1, _p2);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   const struct ocaml_orm_row_buf * _in_0;
   size_t _in_1;
   int32_t _in_2;
   int32_t _out_3 = (int32_t)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (const struct ocaml_orm_row_buf *)cdd_unbox_ocaml_orm_row_buf(_p0);
   _in_1 = (size_t)Long_val(_p1);
   _in_2 = (int32_t)Int32_val(_p2);
@@ -4624,14 +4450,12 @@ value cdd_ocaml_nat_ocaml_orm_row_buf_get_i32(value _p0, value _p1, value _p2);
  */
 value cdd_ocaml_nat_ocaml_orm_row_buf_get_i32(value _p0, value _p1, value _p2) {
   CAMLparam3(_p0, _p1, _p2);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   const struct ocaml_orm_row_buf * _in_0;
   size_t _in_1;
   int32_t _in_2;
   int32_t _out_3 = (int32_t)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (const struct ocaml_orm_row_buf *)cdd_unbox_ocaml_orm_row_buf(_p0);
   _in_1 = (size_t)Long_val(_p1);
   _in_2 = (int32_t)Int32_val(_p2);
@@ -4661,14 +4485,12 @@ value cdd_ocaml_nat_ocaml_orm_row_buf_get_i64(value _p0, value _p1, value _p2);
  */
 value cdd_ocaml_nat_ocaml_orm_row_buf_get_i64(value _p0, value _p1, value _p2) {
   CAMLparam3(_p0, _p1, _p2);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   const struct ocaml_orm_row_buf * _in_0;
   size_t _in_1;
   int32_t _in_2;
   int64_t _out_3 = (int64_t)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (const struct ocaml_orm_row_buf *)cdd_unbox_ocaml_orm_row_buf(_p0);
   _in_1 = (size_t)Long_val(_p1);
   _in_2 = (int32_t)Int32_val(_p2);
@@ -4698,14 +4520,12 @@ value cdd_ocaml_nat_ocaml_orm_row_buf_get_f64(value _p0, value _p1, value _p2);
  */
 value cdd_ocaml_nat_ocaml_orm_row_buf_get_f64(value _p0, value _p1, value _p2) {
   CAMLparam3(_p0, _p1, _p2);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   const struct ocaml_orm_row_buf * _in_0;
   size_t _in_1;
   int32_t _in_2;
   double _out_3 = (double)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (const struct ocaml_orm_row_buf *)cdd_unbox_ocaml_orm_row_buf(_p0);
   _in_1 = (size_t)Long_val(_p1);
   _in_2 = (int32_t)Int32_val(_p2);
@@ -4735,14 +4555,12 @@ value cdd_ocaml_nat_ocaml_orm_row_buf_get_text(value _p0, value _p1, value _p2);
  */
 value cdd_ocaml_nat_ocaml_orm_row_buf_get_text(value _p0, value _p1, value _p2) {
   CAMLparam3(_p0, _p1, _p2);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   const struct ocaml_orm_row_buf * _in_0;
   size_t _in_1;
   int32_t _in_2;
   const char * _out_3 = (const char *)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (const struct ocaml_orm_row_buf *)cdd_unbox_ocaml_orm_row_buf(_p0);
   _in_1 = (size_t)Long_val(_p1);
   _in_2 = (int32_t)Int32_val(_p2);
@@ -4772,15 +4590,13 @@ value cdd_ocaml_nat_ocaml_orm_row_buf_get_blob(value _p0, value _p1, value _p2);
  */
 value cdd_ocaml_nat_ocaml_orm_row_buf_get_blob(value _p0, value _p1, value _p2) {
   CAMLparam3(_p0, _p1, _p2);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   const struct ocaml_orm_row_buf * _in_0;
   size_t _in_1;
   int32_t _in_2;
   uint8_t *_out_3 = NULL;
   size_t _out_4 = 0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (const struct ocaml_orm_row_buf *)cdd_unbox_ocaml_orm_row_buf(_p0);
   _in_1 = (size_t)Long_val(_p1);
   _in_2 = (int32_t)Int32_val(_p2);
@@ -4811,14 +4627,12 @@ value cdd_ocaml_nat_ocaml_orm_row_buf_get_decimal(value _p0, value _p1, value _p
  */
 value cdd_ocaml_nat_ocaml_orm_row_buf_get_decimal(value _p0, value _p1, value _p2) {
   CAMLparam3(_p0, _p1, _p2);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   const struct ocaml_orm_row_buf * _in_0;
   size_t _in_1;
   int32_t _in_2;
   struct ocaml_orm_decimal_pod _out_3;
-  (void)_tup;
-  (void)_vtmp;
   memset(&_out_3, 0, sizeof(_out_3));
   _in_0 = (const struct ocaml_orm_row_buf *)cdd_unbox_ocaml_orm_row_buf(_p0);
   _in_1 = (size_t)Long_val(_p1);
@@ -4848,13 +4662,11 @@ value cdd_ocaml_nat_ocaml_orm_schema_emit_create_table_sql(value _p0, value _p1)
  */
 value cdd_ocaml_nat_ocaml_orm_schema_emit_create_table_sql(value _p0, value _p1) {
   CAMLparam2(_p0, _p1);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   const struct ocaml_orm_schema * _in_0;
   ocaml_orm_dialect_t _in_1;
   char * _out_2 = (char *)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (const struct ocaml_orm_schema *)cdd_unbox_ocaml_orm_schema(_p0);
   _in_1 = (ocaml_orm_dialect_t)Long_val(_p1);
   _rc = ocaml_orm_schema_emit_create_table_sql(_in_0, _in_1, &_out_2);
@@ -4884,13 +4696,11 @@ value cdd_ocaml_nat_ocaml_orm_schema_create_table(value _p0, value _p1, value _p
  */
 value cdd_ocaml_nat_ocaml_orm_schema_create_table(value _p0, value _p1, value _p2) {
   CAMLparam3(_p0, _p1, _p2);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_db * _in_0;
   const struct ocaml_orm_schema * _in_1;
   ocaml_orm_dialect_t _in_2;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p0);
   _in_1 = (const struct ocaml_orm_schema *)cdd_unbox_ocaml_orm_schema(_p1);
   _in_2 = (ocaml_orm_dialect_t)Long_val(_p2);
@@ -4918,12 +4728,10 @@ value cdd_ocaml_nat_ocaml_orm_schema_validate(value _p0, value _p1);
  */
 value cdd_ocaml_nat_ocaml_orm_schema_validate(value _p0, value _p1) {
   CAMLparam2(_p0, _p1);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   const struct ocaml_orm_schema * _in_0;
   const struct ocaml_orm_row_buf * _in_1;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (const struct ocaml_orm_schema *)cdd_unbox_ocaml_orm_schema(_p0);
   _in_1 = (const struct ocaml_orm_row_buf *)cdd_unbox_ocaml_orm_row_buf(_p1);
   _rc = ocaml_orm_schema_validate(_in_0, _in_1);
@@ -4949,13 +4757,11 @@ value cdd_ocaml_nat_ocaml_orm_schema_insert(value _p0, value _p1, value _p2);
  */
 value cdd_ocaml_nat_ocaml_orm_schema_insert(value _p0, value _p1, value _p2) {
   CAMLparam3(_p0, _p1, _p2);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_db * _in_0;
   const struct ocaml_orm_schema * _in_1;
   const struct ocaml_orm_row_buf * _in_2;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p0);
   _in_1 = (const struct ocaml_orm_schema *)cdd_unbox_ocaml_orm_schema(_p1);
   _in_2 = (const struct ocaml_orm_row_buf *)cdd_unbox_ocaml_orm_row_buf(_p2);
@@ -4985,14 +4791,12 @@ value cdd_ocaml_nat_ocaml_orm_schema_insert_batch(value _p0, value _p1, value _p
  */
 value cdd_ocaml_nat_ocaml_orm_schema_insert_batch(value _p0, value _p1, value _p2, value _p3) {
   CAMLparam4(_p0, _p1, _p2, _p3);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_db * _in_0;
   const struct ocaml_orm_schema * _in_1;
   const struct ocaml_orm_row_buf * _in_2;
   size_t _in_3;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p0);
   _in_1 = (const struct ocaml_orm_schema *)cdd_unbox_ocaml_orm_schema(_p1);
   _in_2 = (const struct ocaml_orm_row_buf *)cdd_unbox_ocaml_orm_row_buf(_p2);
@@ -5022,13 +4826,11 @@ value cdd_ocaml_nat_ocaml_orm_schema_save(value _p0, value _p1, value _p2);
  */
 value cdd_ocaml_nat_ocaml_orm_schema_save(value _p0, value _p1, value _p2) {
   CAMLparam3(_p0, _p1, _p2);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_db * _in_0;
   const struct ocaml_orm_schema * _in_1;
   const struct ocaml_orm_row_buf * _in_2;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p0);
   _in_1 = (const struct ocaml_orm_schema *)cdd_unbox_ocaml_orm_schema(_p1);
   _in_2 = (const struct ocaml_orm_row_buf *)cdd_unbox_ocaml_orm_row_buf(_p2);
@@ -5057,13 +4859,11 @@ value cdd_ocaml_nat_ocaml_orm_schema_upsert(value _p0, value _p1, value _p2);
  */
 value cdd_ocaml_nat_ocaml_orm_schema_upsert(value _p0, value _p1, value _p2) {
   CAMLparam3(_p0, _p1, _p2);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_db * _in_0;
   const struct ocaml_orm_schema * _in_1;
   const struct ocaml_orm_row_buf * _in_2;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p0);
   _in_1 = (const struct ocaml_orm_schema *)cdd_unbox_ocaml_orm_schema(_p1);
   _in_2 = (const struct ocaml_orm_row_buf *)cdd_unbox_ocaml_orm_row_buf(_p2);
@@ -5093,14 +4893,12 @@ value cdd_ocaml_nat_ocaml_orm_schema_upsert_batch(value _p0, value _p1, value _p
  */
 value cdd_ocaml_nat_ocaml_orm_schema_upsert_batch(value _p0, value _p1, value _p2, value _p3) {
   CAMLparam4(_p0, _p1, _p2, _p3);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_db * _in_0;
   const struct ocaml_orm_schema * _in_1;
   const struct ocaml_orm_row_buf * _in_2;
   size_t _in_3;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p0);
   _in_1 = (const struct ocaml_orm_schema *)cdd_unbox_ocaml_orm_schema(_p1);
   _in_2 = (const struct ocaml_orm_row_buf *)cdd_unbox_ocaml_orm_row_buf(_p2);
@@ -5130,14 +4928,12 @@ value cdd_ocaml_nat_ocaml_orm_schema_find_by_i32(value _p0, value _p1, value _p2
  */
 value cdd_ocaml_nat_ocaml_orm_schema_find_by_i32(value _p0, value _p1, value _p2) {
   CAMLparam3(_p0, _p1, _p2);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_db * _in_0;
   const struct ocaml_orm_schema * _in_1;
   int32_t _in_2;
   struct ocaml_orm_row_buf * _out_3 = (struct ocaml_orm_row_buf *)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p0);
   _in_1 = (const struct ocaml_orm_schema *)cdd_unbox_ocaml_orm_schema(_p1);
   _in_2 = (int32_t)Int32_val(_p2);
@@ -5169,14 +4965,12 @@ value cdd_ocaml_nat_ocaml_orm_schema_find_by_str(value _p0, value _p1, value _p2
  */
 value cdd_ocaml_nat_ocaml_orm_schema_find_by_str(value _p0, value _p1, value _p2) {
   CAMLparam3(_p0, _p1, _p2);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_db * _in_0;
   const struct ocaml_orm_schema * _in_1;
   char *_in_2 = NULL;
   struct ocaml_orm_row_buf * _out_3 = (struct ocaml_orm_row_buf *)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p0);
   _in_1 = (const struct ocaml_orm_schema *)cdd_unbox_ocaml_orm_schema(_p1);
   {
@@ -5216,14 +5010,12 @@ value cdd_ocaml_nat_ocaml_orm_schema_find_by_decimal(value _p0, value _p1, value
  */
 value cdd_ocaml_nat_ocaml_orm_schema_find_by_decimal(value _p0, value _p1, value _p2) {
   CAMLparam3(_p0, _p1, _p2);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_db * _in_0;
   const struct ocaml_orm_schema * _in_1;
   struct ocaml_orm_decimal_pod _in_2;
   struct ocaml_orm_row_buf * _out_3 = (struct ocaml_orm_row_buf *)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p0);
   _in_1 = (const struct ocaml_orm_schema *)cdd_unbox_ocaml_orm_schema(_p1);
   cdd_ml_to_c_ocaml_orm_decimal_pod(_p2, &_in_2);
@@ -5255,14 +5047,12 @@ value cdd_ocaml_nat_ocaml_orm_schema_find_by_composite(value _p0, value _p1, val
  */
 value cdd_ocaml_nat_ocaml_orm_schema_find_by_composite(value _p0, value _p1, value _p2) {
   CAMLparam3(_p0, _p1, _p2);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_db * _in_0;
   const struct ocaml_orm_schema * _in_1;
   const struct ocaml_orm_row_buf * _in_2;
   struct ocaml_orm_row_buf * _out_3 = (struct ocaml_orm_row_buf *)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p0);
   _in_1 = (const struct ocaml_orm_schema *)cdd_unbox_ocaml_orm_schema(_p1);
   _in_2 = (const struct ocaml_orm_row_buf *)cdd_unbox_ocaml_orm_row_buf(_p2);
@@ -5294,14 +5084,12 @@ value cdd_ocaml_nat_ocaml_orm_schema_find_for_update_i32(value _p0, value _p1, v
  */
 value cdd_ocaml_nat_ocaml_orm_schema_find_for_update_i32(value _p0, value _p1, value _p2) {
   CAMLparam3(_p0, _p1, _p2);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_db * _in_0;
   const struct ocaml_orm_schema * _in_1;
   int32_t _in_2;
   struct ocaml_orm_row_buf * _out_3 = (struct ocaml_orm_row_buf *)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p0);
   _in_1 = (const struct ocaml_orm_schema *)cdd_unbox_ocaml_orm_schema(_p1);
   _in_2 = (int32_t)Int32_val(_p2);
@@ -5333,14 +5121,12 @@ value cdd_ocaml_nat_ocaml_orm_schema_find_for_update_str(value _p0, value _p1, v
  */
 value cdd_ocaml_nat_ocaml_orm_schema_find_for_update_str(value _p0, value _p1, value _p2) {
   CAMLparam3(_p0, _p1, _p2);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_db * _in_0;
   const struct ocaml_orm_schema * _in_1;
   char *_in_2 = NULL;
   struct ocaml_orm_row_buf * _out_3 = (struct ocaml_orm_row_buf *)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p0);
   _in_1 = (const struct ocaml_orm_schema *)cdd_unbox_ocaml_orm_schema(_p1);
   {
@@ -5380,14 +5166,12 @@ value cdd_ocaml_nat_ocaml_orm_schema_exists_i32(value _p0, value _p1, value _p2)
  */
 value cdd_ocaml_nat_ocaml_orm_schema_exists_i32(value _p0, value _p1, value _p2) {
   CAMLparam3(_p0, _p1, _p2);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_db * _in_0;
   const struct ocaml_orm_schema * _in_1;
   int32_t _in_2;
   int32_t _out_3 = (int32_t)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p0);
   _in_1 = (const struct ocaml_orm_schema *)cdd_unbox_ocaml_orm_schema(_p1);
   _in_2 = (int32_t)Int32_val(_p2);
@@ -5419,14 +5203,12 @@ value cdd_ocaml_nat_ocaml_orm_schema_exists_str(value _p0, value _p1, value _p2)
  */
 value cdd_ocaml_nat_ocaml_orm_schema_exists_str(value _p0, value _p1, value _p2) {
   CAMLparam3(_p0, _p1, _p2);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_db * _in_0;
   const struct ocaml_orm_schema * _in_1;
   char *_in_2 = NULL;
   int32_t _out_3 = (int32_t)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p0);
   _in_1 = (const struct ocaml_orm_schema *)cdd_unbox_ocaml_orm_schema(_p1);
   {
@@ -5465,13 +5247,11 @@ value cdd_ocaml_nat_ocaml_orm_schema_find_all(value _p0, value _p1);
  */
 value cdd_ocaml_nat_ocaml_orm_schema_find_all(value _p0, value _p1) {
   CAMLparam2(_p0, _p1);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_db * _in_0;
   const struct ocaml_orm_schema * _in_1;
   struct ocaml_orm_row_buf * _out_2 = (struct ocaml_orm_row_buf *)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p0);
   _in_1 = (const struct ocaml_orm_schema *)cdd_unbox_ocaml_orm_schema(_p1);
   caml_release_runtime_system();
@@ -5503,15 +5283,13 @@ value cdd_ocaml_nat_ocaml_orm_schema_iter_open(value _p0, value _p1, value _p2, 
  */
 value cdd_ocaml_nat_ocaml_orm_schema_iter_open(value _p0, value _p1, value _p2, value _p3) {
   CAMLparam4(_p0, _p1, _p2, _p3);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_db * _in_0;
   const struct ocaml_orm_schema * _in_1;
   char *_in_2 = NULL;
   size_t _in_3;
   struct ocaml_orm_iter * _out_4 = (struct ocaml_orm_iter *)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p0);
   _in_1 = (const struct ocaml_orm_schema *)cdd_unbox_ocaml_orm_schema(_p1);
   {
@@ -5555,8 +5333,6 @@ value cdd_ocaml_nat_ocaml_orm_schema_iter_next(value _p0) {
   struct ocaml_orm_iter * _in_0;
   struct ocaml_orm_row_buf * _out_1 = (struct ocaml_orm_row_buf *)0;
   size_t _out_2 = (size_t)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_iter *)cdd_unbox_ocaml_orm_iter(_p0);
   caml_release_runtime_system();
   _rc = ocaml_orm_schema_iter_next(_in_0, &_out_1, &_out_2);
@@ -5590,11 +5366,9 @@ value cdd_ocaml_nat_ocaml_orm_schema_iter_close(value _p0);
  */
 value cdd_ocaml_nat_ocaml_orm_schema_iter_close(value _p0) {
   CAMLparam1(_p0);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_iter * _in_0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_iter *)cdd_unbox_ocaml_orm_iter(_p0);
   _rc = ocaml_orm_schema_iter_close(_in_0);
   {
@@ -5623,13 +5397,11 @@ value cdd_ocaml_nat_ocaml_orm_schema_update(value _p0, value _p1, value _p2);
  */
 value cdd_ocaml_nat_ocaml_orm_schema_update(value _p0, value _p1, value _p2) {
   CAMLparam3(_p0, _p1, _p2);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_db * _in_0;
   const struct ocaml_orm_schema * _in_1;
   const struct ocaml_orm_row_buf * _in_2;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p0);
   _in_1 = (const struct ocaml_orm_schema *)cdd_unbox_ocaml_orm_schema(_p1);
   _in_2 = (const struct ocaml_orm_row_buf *)cdd_unbox_ocaml_orm_row_buf(_p2);
@@ -5659,14 +5431,12 @@ value cdd_ocaml_nat_ocaml_orm_schema_update_partial(value _p0, value _p1, value 
  */
 value cdd_ocaml_nat_ocaml_orm_schema_update_partial(value _p0, value _p1, value _p2, value _p3) {
   CAMLparam4(_p0, _p1, _p2, _p3);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_db * _in_0;
   const struct ocaml_orm_schema * _in_1;
   const struct ocaml_orm_row_buf * _in_2;
   char *_in_3 = NULL;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p0);
   _in_1 = (const struct ocaml_orm_schema *)cdd_unbox_ocaml_orm_schema(_p1);
   _in_2 = (const struct ocaml_orm_row_buf *)cdd_unbox_ocaml_orm_row_buf(_p2);
@@ -5704,13 +5474,11 @@ value cdd_ocaml_nat_ocaml_orm_schema_update_optimistic(value _p0, value _p1, val
  */
 value cdd_ocaml_nat_ocaml_orm_schema_update_optimistic(value _p0, value _p1, value _p2) {
   CAMLparam3(_p0, _p1, _p2);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_db * _in_0;
   const struct ocaml_orm_schema * _in_1;
   const struct ocaml_orm_row_buf * _in_2;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p0);
   _in_1 = (const struct ocaml_orm_schema *)cdd_unbox_ocaml_orm_schema(_p1);
   _in_2 = (const struct ocaml_orm_row_buf *)cdd_unbox_ocaml_orm_row_buf(_p2);
@@ -5740,14 +5508,12 @@ value cdd_ocaml_nat_ocaml_orm_schema_update_batch(value _p0, value _p1, value _p
  */
 value cdd_ocaml_nat_ocaml_orm_schema_update_batch(value _p0, value _p1, value _p2, value _p3) {
   CAMLparam4(_p0, _p1, _p2, _p3);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_db * _in_0;
   const struct ocaml_orm_schema * _in_1;
   const struct ocaml_orm_row_buf * _in_2;
   size_t _in_3;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p0);
   _in_1 = (const struct ocaml_orm_schema *)cdd_unbox_ocaml_orm_schema(_p1);
   _in_2 = (const struct ocaml_orm_row_buf *)cdd_unbox_ocaml_orm_row_buf(_p2);
@@ -5777,13 +5543,11 @@ value cdd_ocaml_nat_ocaml_orm_schema_update_by_composite(value _p0, value _p1, v
  */
 value cdd_ocaml_nat_ocaml_orm_schema_update_by_composite(value _p0, value _p1, value _p2) {
   CAMLparam3(_p0, _p1, _p2);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_db * _in_0;
   const struct ocaml_orm_schema * _in_1;
   const struct ocaml_orm_row_buf * _in_2;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p0);
   _in_1 = (const struct ocaml_orm_schema *)cdd_unbox_ocaml_orm_schema(_p1);
   _in_2 = (const struct ocaml_orm_row_buf *)cdd_unbox_ocaml_orm_row_buf(_p2);
@@ -5812,13 +5576,11 @@ value cdd_ocaml_nat_ocaml_orm_schema_delete_by_i32(value _p0, value _p1, value _
  */
 value cdd_ocaml_nat_ocaml_orm_schema_delete_by_i32(value _p0, value _p1, value _p2) {
   CAMLparam3(_p0, _p1, _p2);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_db * _in_0;
   const struct ocaml_orm_schema * _in_1;
   int32_t _in_2;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p0);
   _in_1 = (const struct ocaml_orm_schema *)cdd_unbox_ocaml_orm_schema(_p1);
   _in_2 = (int32_t)Int32_val(_p2);
@@ -5847,13 +5609,11 @@ value cdd_ocaml_nat_ocaml_orm_schema_delete_by_str(value _p0, value _p1, value _
  */
 value cdd_ocaml_nat_ocaml_orm_schema_delete_by_str(value _p0, value _p1, value _p2) {
   CAMLparam3(_p0, _p1, _p2);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_db * _in_0;
   const struct ocaml_orm_schema * _in_1;
   char *_in_2 = NULL;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p0);
   _in_1 = (const struct ocaml_orm_schema *)cdd_unbox_ocaml_orm_schema(_p1);
   {
@@ -5890,13 +5650,11 @@ value cdd_ocaml_nat_ocaml_orm_schema_delete_by_composite(value _p0, value _p1, v
  */
 value cdd_ocaml_nat_ocaml_orm_schema_delete_by_composite(value _p0, value _p1, value _p2) {
   CAMLparam3(_p0, _p1, _p2);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_db * _in_0;
   const struct ocaml_orm_schema * _in_1;
   const struct ocaml_orm_row_buf * _in_2;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p0);
   _in_1 = (const struct ocaml_orm_schema *)cdd_unbox_ocaml_orm_schema(_p1);
   _in_2 = (const struct ocaml_orm_row_buf *)cdd_unbox_ocaml_orm_row_buf(_p2);
@@ -5926,14 +5684,12 @@ value cdd_ocaml_nat_ocaml_orm_schema_delete_batch(value _p0, value _p1, value _p
  */
 value cdd_ocaml_nat_ocaml_orm_schema_delete_batch(value _p0, value _p1, value _p2, value _p3) {
   CAMLparam4(_p0, _p1, _p2, _p3);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_db * _in_0;
   const struct ocaml_orm_schema * _in_1;
   const struct ocaml_orm_row_buf * _in_2;
   size_t _in_3;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p0);
   _in_1 = (const struct ocaml_orm_schema *)cdd_unbox_ocaml_orm_schema(_p1);
   _in_2 = (const struct ocaml_orm_row_buf *)cdd_unbox_ocaml_orm_row_buf(_p2);
@@ -5962,12 +5718,10 @@ value cdd_ocaml_nat_ocaml_orm_schema_delete_all(value _p0, value _p1);
  */
 value cdd_ocaml_nat_ocaml_orm_schema_delete_all(value _p0, value _p1) {
   CAMLparam2(_p0, _p1);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_db * _in_0;
   const struct ocaml_orm_schema * _in_1;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p0);
   _in_1 = (const struct ocaml_orm_schema *)cdd_unbox_ocaml_orm_schema(_p1);
   caml_release_runtime_system();
@@ -6004,8 +5758,6 @@ value cdd_ocaml_nat_ocaml_orm_schema_find_with_relation_i32(value _p0, value _p1
   char *_in_3 = NULL;
   struct ocaml_orm_row_buf * _out_4 = (struct ocaml_orm_row_buf *)0;
   struct ocaml_orm_row_buf * _out_5 = (struct ocaml_orm_row_buf *)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p0);
   _in_1 = (const struct ocaml_orm_schema *)cdd_unbox_ocaml_orm_schema(_p1);
   _in_2 = (int32_t)Int32_val(_p2);
@@ -6056,7 +5808,7 @@ value cdd_ocaml_nat_ocaml_orm_schema_lazy_load_paginated(value _p0, value _p1, v
 value cdd_ocaml_nat_ocaml_orm_schema_lazy_load_paginated(value _p0, value _p1, value _p2, value _p3, value _p4, value _p5) {
   CAMLparam5(_p0, _p1, _p2, _p3, _p4);
   CAMLxparam1(_p5);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_db * _in_0;
   const struct ocaml_orm_schema * _in_1;
@@ -6065,8 +5817,6 @@ value cdd_ocaml_nat_ocaml_orm_schema_lazy_load_paginated(value _p0, value _p1, v
   size_t _in_4;
   size_t _in_5;
   struct ocaml_orm_row_buf * _out_6 = (struct ocaml_orm_row_buf *)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p0);
   _in_1 = (const struct ocaml_orm_schema *)cdd_unbox_ocaml_orm_schema(_p1);
   _in_2 = (const struct ocaml_orm_row_buf *)cdd_unbox_ocaml_orm_row_buf(_p2);
@@ -6107,7 +5857,8 @@ value cdd_ocaml_nat_ocaml_orm_schema_lazy_load_paginated_byte(value *argv, int a
  * @return Marshaled OCaml result value.
  */
 value cdd_ocaml_nat_ocaml_orm_schema_lazy_load_paginated_byte(value *argv, int argn) {
-  (void)argn;
+  if (argn < 6)
+    return Val_unit;
   return cdd_ocaml_nat_ocaml_orm_schema_lazy_load_paginated(argv[0], argv[1], argv[2], argv[3], argv[4], argv[5]);
 }
 
@@ -6123,14 +5874,12 @@ value cdd_ocaml_nat_ocaml_orm_schema_to_json(value _p0, value _p1, value _p2);
  */
 value cdd_ocaml_nat_ocaml_orm_schema_to_json(value _p0, value _p1, value _p2) {
   CAMLparam3(_p0, _p1, _p2);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   const struct ocaml_orm_schema * _in_0;
   const struct ocaml_orm_row_buf * _in_1;
   size_t _in_2;
   char * _out_3 = (char *)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (const struct ocaml_orm_schema *)cdd_unbox_ocaml_orm_schema(_p0);
   _in_1 = (const struct ocaml_orm_row_buf *)cdd_unbox_ocaml_orm_row_buf(_p1);
   _in_2 = (size_t)Long_val(_p2);
@@ -6160,13 +5909,11 @@ value cdd_ocaml_nat_ocaml_orm_schema_from_json(value _p0, value _p1);
  */
 value cdd_ocaml_nat_ocaml_orm_schema_from_json(value _p0, value _p1) {
   CAMLparam2(_p0, _p1);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   const struct ocaml_orm_schema * _in_0;
   char *_in_1 = NULL;
   struct ocaml_orm_row_buf * _out_2 = (struct ocaml_orm_row_buf *)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (const struct ocaml_orm_schema *)cdd_unbox_ocaml_orm_schema(_p0);
   {
     size_t _slen = caml_string_length(_p1);
@@ -6202,13 +5949,11 @@ value cdd_ocaml_nat_ocaml_orm_query_abstract(value _p0, value _p1);
  */
 value cdd_ocaml_nat_ocaml_orm_query_abstract(value _p0, value _p1) {
   CAMLparam2(_p0, _p1);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_db * _in_0;
   char *_in_1 = NULL;
   struct ocaml_orm_rs * _out_2 = (struct ocaml_orm_rs *)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p0);
   {
     size_t _slen = caml_string_length(_p1);
@@ -6245,12 +5990,10 @@ value cdd_ocaml_nat_ocaml_orm_rs_row_count(value _p0);
  */
 value cdd_ocaml_nat_ocaml_orm_rs_row_count(value _p0) {
   CAMLparam1(_p0);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   const struct ocaml_orm_rs * _in_0;
   size_t _out_1 = (size_t)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (const struct ocaml_orm_rs *)cdd_unbox_ocaml_orm_rs(_p0);
   _rc = ocaml_orm_rs_row_count(_in_0, &_out_1);
   if ((int)_rc != 0) {
@@ -6277,13 +6020,11 @@ value cdd_ocaml_nat_ocaml_orm_rs_col_count(value _p0, value _p1);
  */
 value cdd_ocaml_nat_ocaml_orm_rs_col_count(value _p0, value _p1) {
   CAMLparam2(_p0, _p1);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   const struct ocaml_orm_rs * _in_0;
   size_t _in_1;
   size_t _out_2 = (size_t)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (const struct ocaml_orm_rs *)cdd_unbox_ocaml_orm_rs(_p0);
   _in_1 = (size_t)Long_val(_p1);
   _rc = ocaml_orm_rs_col_count(_in_0, _in_1, &_out_2);
@@ -6312,14 +6053,12 @@ value cdd_ocaml_nat_ocaml_orm_rs_col_name(value _p0, value _p1, value _p2);
  */
 value cdd_ocaml_nat_ocaml_orm_rs_col_name(value _p0, value _p1, value _p2) {
   CAMLparam3(_p0, _p1, _p2);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   const struct ocaml_orm_rs * _in_0;
   size_t _in_1;
   size_t _in_2;
   const char * _out_3 = (const char *)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (const struct ocaml_orm_rs *)cdd_unbox_ocaml_orm_rs(_p0);
   _in_1 = (size_t)Long_val(_p1);
   _in_2 = (size_t)Long_val(_p2);
@@ -6349,14 +6088,12 @@ value cdd_ocaml_nat_ocaml_orm_rs_col_type(value _p0, value _p1, value _p2);
  */
 value cdd_ocaml_nat_ocaml_orm_rs_col_type(value _p0, value _p1, value _p2) {
   CAMLparam3(_p0, _p1, _p2);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   const struct ocaml_orm_rs * _in_0;
   size_t _in_1;
   size_t _in_2;
   ocaml_orm_col_type_t _out_3 = (ocaml_orm_col_type_t)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (const struct ocaml_orm_rs *)cdd_unbox_ocaml_orm_rs(_p0);
   _in_1 = (size_t)Long_val(_p1);
   _in_2 = (size_t)Long_val(_p2);
@@ -6386,14 +6123,12 @@ value cdd_ocaml_nat_ocaml_orm_rs_is_null(value _p0, value _p1, value _p2);
  */
 value cdd_ocaml_nat_ocaml_orm_rs_is_null(value _p0, value _p1, value _p2) {
   CAMLparam3(_p0, _p1, _p2);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   const struct ocaml_orm_rs * _in_0;
   size_t _in_1;
   size_t _in_2;
   int32_t _out_3 = (int32_t)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (const struct ocaml_orm_rs *)cdd_unbox_ocaml_orm_rs(_p0);
   _in_1 = (size_t)Long_val(_p1);
   _in_2 = (size_t)Long_val(_p2);
@@ -6423,14 +6158,12 @@ value cdd_ocaml_nat_ocaml_orm_rs_get_bool(value _p0, value _p1, value _p2);
  */
 value cdd_ocaml_nat_ocaml_orm_rs_get_bool(value _p0, value _p1, value _p2) {
   CAMLparam3(_p0, _p1, _p2);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   const struct ocaml_orm_rs * _in_0;
   size_t _in_1;
   size_t _in_2;
   int32_t _out_3 = (int32_t)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (const struct ocaml_orm_rs *)cdd_unbox_ocaml_orm_rs(_p0);
   _in_1 = (size_t)Long_val(_p1);
   _in_2 = (size_t)Long_val(_p2);
@@ -6460,14 +6193,12 @@ value cdd_ocaml_nat_ocaml_orm_rs_get_i32(value _p0, value _p1, value _p2);
  */
 value cdd_ocaml_nat_ocaml_orm_rs_get_i32(value _p0, value _p1, value _p2) {
   CAMLparam3(_p0, _p1, _p2);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   const struct ocaml_orm_rs * _in_0;
   size_t _in_1;
   size_t _in_2;
   int32_t _out_3 = (int32_t)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (const struct ocaml_orm_rs *)cdd_unbox_ocaml_orm_rs(_p0);
   _in_1 = (size_t)Long_val(_p1);
   _in_2 = (size_t)Long_val(_p2);
@@ -6497,14 +6228,12 @@ value cdd_ocaml_nat_ocaml_orm_rs_get_i64(value _p0, value _p1, value _p2);
  */
 value cdd_ocaml_nat_ocaml_orm_rs_get_i64(value _p0, value _p1, value _p2) {
   CAMLparam3(_p0, _p1, _p2);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   const struct ocaml_orm_rs * _in_0;
   size_t _in_1;
   size_t _in_2;
   int64_t _out_3 = (int64_t)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (const struct ocaml_orm_rs *)cdd_unbox_ocaml_orm_rs(_p0);
   _in_1 = (size_t)Long_val(_p1);
   _in_2 = (size_t)Long_val(_p2);
@@ -6534,14 +6263,12 @@ value cdd_ocaml_nat_ocaml_orm_rs_get_f64(value _p0, value _p1, value _p2);
  */
 value cdd_ocaml_nat_ocaml_orm_rs_get_f64(value _p0, value _p1, value _p2) {
   CAMLparam3(_p0, _p1, _p2);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   const struct ocaml_orm_rs * _in_0;
   size_t _in_1;
   size_t _in_2;
   double _out_3 = (double)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (const struct ocaml_orm_rs *)cdd_unbox_ocaml_orm_rs(_p0);
   _in_1 = (size_t)Long_val(_p1);
   _in_2 = (size_t)Long_val(_p2);
@@ -6571,14 +6298,12 @@ value cdd_ocaml_nat_ocaml_orm_rs_get_text(value _p0, value _p1, value _p2);
  */
 value cdd_ocaml_nat_ocaml_orm_rs_get_text(value _p0, value _p1, value _p2) {
   CAMLparam3(_p0, _p1, _p2);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   const struct ocaml_orm_rs * _in_0;
   size_t _in_1;
   size_t _in_2;
   const char * _out_3 = (const char *)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (const struct ocaml_orm_rs *)cdd_unbox_ocaml_orm_rs(_p0);
   _in_1 = (size_t)Long_val(_p1);
   _in_2 = (size_t)Long_val(_p2);
@@ -6608,15 +6333,13 @@ value cdd_ocaml_nat_ocaml_orm_rs_get_blob(value _p0, value _p1, value _p2);
  */
 value cdd_ocaml_nat_ocaml_orm_rs_get_blob(value _p0, value _p1, value _p2) {
   CAMLparam3(_p0, _p1, _p2);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   const struct ocaml_orm_rs * _in_0;
   size_t _in_1;
   size_t _in_2;
   uint8_t *_out_3 = NULL;
   size_t _out_4 = 0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (const struct ocaml_orm_rs *)cdd_unbox_ocaml_orm_rs(_p0);
   _in_1 = (size_t)Long_val(_p1);
   _in_2 = (size_t)Long_val(_p2);
@@ -6647,14 +6370,12 @@ value cdd_ocaml_nat_ocaml_orm_rs_get_decimal(value _p0, value _p1, value _p2);
  */
 value cdd_ocaml_nat_ocaml_orm_rs_get_decimal(value _p0, value _p1, value _p2) {
   CAMLparam3(_p0, _p1, _p2);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   const struct ocaml_orm_rs * _in_0;
   size_t _in_1;
   size_t _in_2;
   struct ocaml_orm_decimal_pod _out_3;
-  (void)_tup;
-  (void)_vtmp;
   memset(&_out_3, 0, sizeof(_out_3));
   _in_0 = (const struct ocaml_orm_rs *)cdd_unbox_ocaml_orm_rs(_p0);
   _in_1 = (size_t)Long_val(_p1);
@@ -6683,12 +6404,10 @@ value cdd_ocaml_nat_ocaml_orm_rs_to_json(value _p0);
  */
 value cdd_ocaml_nat_ocaml_orm_rs_to_json(value _p0) {
   CAMLparam1(_p0);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   const struct ocaml_orm_rs * _in_0;
   char * _out_1 = (char *)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (const struct ocaml_orm_rs *)cdd_unbox_ocaml_orm_rs(_p0);
   _rc = ocaml_orm_rs_to_json(_in_0, &_out_1);
   if ((int)_rc != 0) {
@@ -6715,12 +6434,10 @@ value cdd_ocaml_nat_ocaml_orm_rs_from_json(value _p0);
  */
 value cdd_ocaml_nat_ocaml_orm_rs_from_json(value _p0) {
   CAMLparam1(_p0);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   char *_in_0 = NULL;
   struct ocaml_orm_rs * _out_1 = (struct ocaml_orm_rs *)0;
-  (void)_tup;
-  (void)_vtmp;
   {
     size_t _slen = caml_string_length(_p0);
     _in_0 = (char *)CDD_OCAML_MALLOC(_slen + 1u);
@@ -6754,11 +6471,9 @@ value cdd_ocaml_nat_ocaml_orm_rs_free(value _p0);
  */
 value cdd_ocaml_nat_ocaml_orm_rs_free(value _p0) {
   CAMLparam1(_p0);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_rs * _in_0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_rs *)cdd_unbox_ocaml_orm_rs(_p0);
   _rc = ocaml_orm_rs_free(_in_0);
   {
@@ -6786,13 +6501,11 @@ value cdd_ocaml_nat_ocaml_orm_ast_new_select(value _p0, value _p1);
  */
 value cdd_ocaml_nat_ocaml_orm_ast_new_select(value _p0, value _p1) {
   CAMLparam2(_p0, _p1);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   char *_in_0 = NULL;
   char *_in_1 = NULL;
   struct ocaml_orm_ast * _out_2 = (struct ocaml_orm_ast *)0;
-  (void)_tup;
-  (void)_vtmp;
   {
     size_t _slen = caml_string_length(_p0);
     _in_0 = (char *)CDD_OCAML_MALLOC(_slen + 1u);
@@ -6835,12 +6548,10 @@ value cdd_ocaml_nat_ocaml_orm_ast_new_insert(value _p0);
  */
 value cdd_ocaml_nat_ocaml_orm_ast_new_insert(value _p0) {
   CAMLparam1(_p0);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   char *_in_0 = NULL;
   struct ocaml_orm_ast * _out_1 = (struct ocaml_orm_ast *)0;
-  (void)_tup;
-  (void)_vtmp;
   {
     size_t _slen = caml_string_length(_p0);
     _in_0 = (char *)CDD_OCAML_MALLOC(_slen + 1u);
@@ -6874,12 +6585,10 @@ value cdd_ocaml_nat_ocaml_orm_ast_new_update(value _p0);
  */
 value cdd_ocaml_nat_ocaml_orm_ast_new_update(value _p0) {
   CAMLparam1(_p0);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   char *_in_0 = NULL;
   struct ocaml_orm_ast * _out_1 = (struct ocaml_orm_ast *)0;
-  (void)_tup;
-  (void)_vtmp;
   {
     size_t _slen = caml_string_length(_p0);
     _in_0 = (char *)CDD_OCAML_MALLOC(_slen + 1u);
@@ -6913,12 +6622,10 @@ value cdd_ocaml_nat_ocaml_orm_ast_new_delete(value _p0);
  */
 value cdd_ocaml_nat_ocaml_orm_ast_new_delete(value _p0) {
   CAMLparam1(_p0);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   char *_in_0 = NULL;
   struct ocaml_orm_ast * _out_1 = (struct ocaml_orm_ast *)0;
-  (void)_tup;
-  (void)_vtmp;
   {
     size_t _slen = caml_string_length(_p0);
     _in_0 = (char *)CDD_OCAML_MALLOC(_slen + 1u);
@@ -6952,12 +6659,10 @@ value cdd_ocaml_nat_ocaml_orm_ast_new_upsert(value _p0);
  */
 value cdd_ocaml_nat_ocaml_orm_ast_new_upsert(value _p0) {
   CAMLparam1(_p0);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   const struct ocaml_orm_schema * _in_0;
   struct ocaml_orm_ast * _out_1 = (struct ocaml_orm_ast *)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (const struct ocaml_orm_schema *)cdd_unbox_ocaml_orm_schema(_p0);
   _rc = ocaml_orm_ast_new_upsert(_in_0, &_out_1);
   if ((int)_rc != 0) {
@@ -6983,11 +6688,9 @@ value cdd_ocaml_nat_ocaml_orm_ast_set_distinct(value _p0);
  */
 value cdd_ocaml_nat_ocaml_orm_ast_set_distinct(value _p0) {
   CAMLparam1(_p0);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_ast * _in_0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_ast *)cdd_unbox_ocaml_orm_ast(_p0);
   _rc = ocaml_orm_ast_set_distinct(_in_0);
   if ((int)_rc != 0) {
@@ -7011,12 +6714,10 @@ value cdd_ocaml_nat_ocaml_orm_ast_add_column(value _p0, value _p1);
  */
 value cdd_ocaml_nat_ocaml_orm_ast_add_column(value _p0, value _p1) {
   CAMLparam2(_p0, _p1);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_ast * _in_0;
   char *_in_1 = NULL;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_ast *)cdd_unbox_ocaml_orm_ast(_p0);
   {
     size_t _slen = caml_string_length(_p1);
@@ -7051,14 +6752,12 @@ value cdd_ocaml_nat_ocaml_orm_ast_add_func_col(value _p0, value _p1, value _p2, 
  */
 value cdd_ocaml_nat_ocaml_orm_ast_add_func_col(value _p0, value _p1, value _p2, value _p3) {
   CAMLparam4(_p0, _p1, _p2, _p3);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_ast * _in_0;
   char *_in_1 = NULL;
   char *_in_2 = NULL;
   char *_in_3 = NULL;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_ast *)cdd_unbox_ocaml_orm_ast(_p0);
   {
     size_t _slen = caml_string_length(_p1);
@@ -7111,14 +6810,12 @@ value cdd_ocaml_nat_ocaml_orm_ast_add_cast_col(value _p0, value _p1, value _p2, 
  */
 value cdd_ocaml_nat_ocaml_orm_ast_add_cast_col(value _p0, value _p1, value _p2, value _p3) {
   CAMLparam4(_p0, _p1, _p2, _p3);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_ast * _in_0;
   char *_in_1 = NULL;
   char *_in_2 = NULL;
   char *_in_3 = NULL;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_ast *)cdd_unbox_ocaml_orm_ast(_p0);
   {
     size_t _slen = caml_string_length(_p1);
@@ -7172,15 +6869,13 @@ value cdd_ocaml_nat_ocaml_orm_ast_add_window_col(value _p0, value _p1, value _p2
  */
 value cdd_ocaml_nat_ocaml_orm_ast_add_window_col(value _p0, value _p1, value _p2, value _p3, value _p4) {
   CAMLparam5(_p0, _p1, _p2, _p3, _p4);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_ast * _in_0;
   char *_in_1 = NULL;
   char *_in_2 = NULL;
   char *_in_3 = NULL;
   char *_in_4 = NULL;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_ast *)cdd_unbox_ocaml_orm_ast(_p0);
   {
     size_t _slen = caml_string_length(_p1);
@@ -7245,7 +6940,7 @@ value cdd_ocaml_nat_ocaml_orm_ast_where_cmp(value _p0, value _p1, value _p2, val
 value cdd_ocaml_nat_ocaml_orm_ast_where_cmp(value _p0, value _p1, value _p2, value _p3, value _p4, value _p5) {
   CAMLparam5(_p0, _p1, _p2, _p3, _p4);
   CAMLxparam1(_p5);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_ast * _in_0;
   int32_t _in_1;
@@ -7253,8 +6948,6 @@ value cdd_ocaml_nat_ocaml_orm_ast_where_cmp(value _p0, value _p1, value _p2, val
   char *_in_3 = NULL;
   char *_in_4 = NULL;
   int32_t _in_5;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_ast *)cdd_unbox_ocaml_orm_ast(_p0);
   _in_1 = (int32_t)Int32_val(_p1);
   {
@@ -7306,7 +6999,8 @@ value cdd_ocaml_nat_ocaml_orm_ast_where_cmp_byte(value *argv, int argn);
  * @return Marshaled OCaml result value.
  */
 value cdd_ocaml_nat_ocaml_orm_ast_where_cmp_byte(value *argv, int argn) {
-  (void)argn;
+  if (argn < 6)
+    return Val_unit;
   return cdd_ocaml_nat_ocaml_orm_ast_where_cmp(argv[0], argv[1], argv[2], argv[3], argv[4], argv[5]);
 }
 
@@ -7324,15 +7018,13 @@ value cdd_ocaml_nat_ocaml_orm_ast_where_cmp_decimal(value _p0, value _p1, value 
  */
 value cdd_ocaml_nat_ocaml_orm_ast_where_cmp_decimal(value _p0, value _p1, value _p2, value _p3, value _p4) {
   CAMLparam5(_p0, _p1, _p2, _p3, _p4);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_ast * _in_0;
   int32_t _in_1;
   char *_in_2 = NULL;
   char *_in_3 = NULL;
   struct ocaml_orm_decimal_pod _in_4;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_ast *)cdd_unbox_ocaml_orm_ast(_p0);
   _in_1 = (int32_t)Int32_val(_p1);
   {
@@ -7379,15 +7071,13 @@ value cdd_ocaml_nat_ocaml_orm_ast_where_between_i64(value _p0, value _p1, value 
  */
 value cdd_ocaml_nat_ocaml_orm_ast_where_between_i64(value _p0, value _p1, value _p2, value _p3, value _p4) {
   CAMLparam5(_p0, _p1, _p2, _p3, _p4);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_ast * _in_0;
   int32_t _in_1;
   char *_in_2 = NULL;
   int64_t _in_3;
   int64_t _in_4;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_ast *)cdd_unbox_ocaml_orm_ast(_p0);
   _in_1 = (int32_t)Int32_val(_p1);
   {
@@ -7425,14 +7115,12 @@ value cdd_ocaml_nat_ocaml_orm_ast_where_is_null(value _p0, value _p1, value _p2,
  */
 value cdd_ocaml_nat_ocaml_orm_ast_where_is_null(value _p0, value _p1, value _p2, value _p3) {
   CAMLparam4(_p0, _p1, _p2, _p3);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_ast * _in_0;
   int32_t _in_1;
   char *_in_2 = NULL;
   int32_t _in_3;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_ast *)cdd_unbox_ocaml_orm_ast(_p0);
   _in_1 = (int32_t)Int32_val(_p1);
   {
@@ -7469,14 +7157,12 @@ value cdd_ocaml_nat_ocaml_orm_ast_where_in_csv(value _p0, value _p1, value _p2, 
  */
 value cdd_ocaml_nat_ocaml_orm_ast_where_in_csv(value _p0, value _p1, value _p2, value _p3) {
   CAMLparam4(_p0, _p1, _p2, _p3);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_ast * _in_0;
   int32_t _in_1;
   char *_in_2 = NULL;
   char *_in_3 = NULL;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_ast *)cdd_unbox_ocaml_orm_ast(_p0);
   _in_1 = (int32_t)Int32_val(_p1);
   {
@@ -7521,14 +7207,12 @@ value cdd_ocaml_nat_ocaml_orm_ast_where_exists(value _p0, value _p1, value _p2, 
  */
 value cdd_ocaml_nat_ocaml_orm_ast_where_exists(value _p0, value _p1, value _p2, value _p3) {
   CAMLparam4(_p0, _p1, _p2, _p3);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_ast * _in_0;
   int32_t _in_1;
   const struct ocaml_orm_ast * _in_2;
   int32_t _in_3;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_ast *)cdd_unbox_ocaml_orm_ast(_p0);
   _in_1 = (int32_t)Int32_val(_p1);
   _in_2 = (const struct ocaml_orm_ast *)cdd_unbox_ocaml_orm_ast(_p2);
@@ -7556,13 +7240,11 @@ value cdd_ocaml_nat_ocaml_orm_ast_where_raw(value _p0, value _p1, value _p2);
  */
 value cdd_ocaml_nat_ocaml_orm_ast_where_raw(value _p0, value _p1, value _p2) {
   CAMLparam3(_p0, _p1, _p2);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_ast * _in_0;
   int32_t _in_1;
   char *_in_2 = NULL;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_ast *)cdd_unbox_ocaml_orm_ast(_p0);
   _in_1 = (int32_t)Int32_val(_p1);
   {
@@ -7599,15 +7281,13 @@ value cdd_ocaml_nat_ocaml_orm_ast_add_join(value _p0, value _p1, value _p2, valu
  */
 value cdd_ocaml_nat_ocaml_orm_ast_add_join(value _p0, value _p1, value _p2, value _p3, value _p4) {
   CAMLparam5(_p0, _p1, _p2, _p3, _p4);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_ast * _in_0;
   char *_in_1 = NULL;
   char *_in_2 = NULL;
   char *_in_3 = NULL;
   char *_in_4 = NULL;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_ast *)cdd_unbox_ocaml_orm_ast(_p0);
   {
     size_t _slen = caml_string_length(_p1);
@@ -7667,12 +7347,10 @@ value cdd_ocaml_nat_ocaml_orm_ast_add_group_by(value _p0, value _p1);
  */
 value cdd_ocaml_nat_ocaml_orm_ast_add_group_by(value _p0, value _p1) {
   CAMLparam2(_p0, _p1);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_ast * _in_0;
   char *_in_1 = NULL;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_ast *)cdd_unbox_ocaml_orm_ast(_p0);
   {
     size_t _slen = caml_string_length(_p1);
@@ -7705,12 +7383,10 @@ value cdd_ocaml_nat_ocaml_orm_ast_set_having(value _p0, value _p1);
  */
 value cdd_ocaml_nat_ocaml_orm_ast_set_having(value _p0, value _p1) {
   CAMLparam2(_p0, _p1);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_ast * _in_0;
   char *_in_1 = NULL;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_ast *)cdd_unbox_ocaml_orm_ast(_p0);
   {
     size_t _slen = caml_string_length(_p1);
@@ -7744,13 +7420,11 @@ value cdd_ocaml_nat_ocaml_orm_ast_add_order_by(value _p0, value _p1, value _p2);
  */
 value cdd_ocaml_nat_ocaml_orm_ast_add_order_by(value _p0, value _p1, value _p2) {
   CAMLparam3(_p0, _p1, _p2);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_ast * _in_0;
   char *_in_1 = NULL;
   int32_t _in_2;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_ast *)cdd_unbox_ocaml_orm_ast(_p0);
   {
     size_t _slen = caml_string_length(_p1);
@@ -7785,13 +7459,11 @@ value cdd_ocaml_nat_ocaml_orm_ast_set_limit_offset(value _p0, value _p1, value _
  */
 value cdd_ocaml_nat_ocaml_orm_ast_set_limit_offset(value _p0, value _p1, value _p2) {
   CAMLparam3(_p0, _p1, _p2);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_ast * _in_0;
   int64_t _in_1;
   int64_t _in_2;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_ast *)cdd_unbox_ocaml_orm_ast(_p0);
   _in_1 = (int64_t)Int64_val(_p1);
   _in_2 = (int64_t)Int64_val(_p2);
@@ -7818,13 +7490,11 @@ value cdd_ocaml_nat_ocaml_orm_ast_add_cte(value _p0, value _p1, value _p2);
  */
 value cdd_ocaml_nat_ocaml_orm_ast_add_cte(value _p0, value _p1, value _p2) {
   CAMLparam3(_p0, _p1, _p2);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_ast * _in_0;
   char *_in_1 = NULL;
   const struct ocaml_orm_ast * _in_2;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_ast *)cdd_unbox_ocaml_orm_ast(_p0);
   {
     size_t _slen = caml_string_length(_p1);
@@ -7859,13 +7529,11 @@ value cdd_ocaml_nat_ocaml_orm_ast_add_union(value _p0, value _p1, value _p2);
  */
 value cdd_ocaml_nat_ocaml_orm_ast_add_union(value _p0, value _p1, value _p2) {
   CAMLparam3(_p0, _p1, _p2);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_ast * _in_0;
   const struct ocaml_orm_ast * _in_1;
   int32_t _in_2;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_ast *)cdd_unbox_ocaml_orm_ast(_p0);
   _in_1 = (const struct ocaml_orm_ast *)cdd_unbox_ocaml_orm_ast(_p1);
   _in_2 = (int32_t)Int32_val(_p2);
@@ -7893,14 +7561,12 @@ value cdd_ocaml_nat_ocaml_orm_ast_assign(value _p0, value _p1, value _p2, value 
  */
 value cdd_ocaml_nat_ocaml_orm_ast_assign(value _p0, value _p1, value _p2, value _p3) {
   CAMLparam4(_p0, _p1, _p2, _p3);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_ast * _in_0;
   char *_in_1 = NULL;
   char *_in_2 = NULL;
   int32_t _in_3;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_ast *)cdd_unbox_ocaml_orm_ast(_p0);
   {
     size_t _slen = caml_string_length(_p1);
@@ -7944,13 +7610,11 @@ value cdd_ocaml_nat_ocaml_orm_ast_assign_decimal(value _p0, value _p1, value _p2
  */
 value cdd_ocaml_nat_ocaml_orm_ast_assign_decimal(value _p0, value _p1, value _p2) {
   CAMLparam3(_p0, _p1, _p2);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_ast * _in_0;
   char *_in_1 = NULL;
   struct ocaml_orm_decimal_pod _in_2;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_ast *)cdd_unbox_ocaml_orm_ast(_p0);
   {
     size_t _slen = caml_string_length(_p1);
@@ -7984,12 +7648,10 @@ value cdd_ocaml_nat_ocaml_orm_ast_set_for_update(value _p0, value _p1);
  */
 value cdd_ocaml_nat_ocaml_orm_ast_set_for_update(value _p0, value _p1) {
   CAMLparam2(_p0, _p1);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_ast * _in_0;
   int32_t _in_1;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_ast *)cdd_unbox_ocaml_orm_ast(_p0);
   _in_1 = (int32_t)Int32_val(_p1);
   _rc = ocaml_orm_ast_set_for_update(_in_0, _in_1);
@@ -8014,12 +7676,10 @@ value cdd_ocaml_nat_ocaml_orm_ast_set_db2_isolation(value _p0, value _p1);
  */
 value cdd_ocaml_nat_ocaml_orm_ast_set_db2_isolation(value _p0, value _p1) {
   CAMLparam2(_p0, _p1);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_ast * _in_0;
   ocaml_orm_isolation_t _in_1;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_ast *)cdd_unbox_ocaml_orm_ast(_p0);
   _in_1 = (ocaml_orm_isolation_t)Long_val(_p1);
   _rc = ocaml_orm_ast_set_db2_isolation(_in_0, _in_1);
@@ -8044,12 +7704,10 @@ value cdd_ocaml_nat_ocaml_orm_ast_add_returning(value _p0, value _p1);
  */
 value cdd_ocaml_nat_ocaml_orm_ast_add_returning(value _p0, value _p1) {
   CAMLparam2(_p0, _p1);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_ast * _in_0;
   char *_in_1 = NULL;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_ast *)cdd_unbox_ocaml_orm_ast(_p0);
   {
     size_t _slen = caml_string_length(_p1);
@@ -8082,13 +7740,11 @@ value cdd_ocaml_nat_ocaml_orm_ast_to_sql(value _p0, value _p1);
  */
 value cdd_ocaml_nat_ocaml_orm_ast_to_sql(value _p0, value _p1) {
   CAMLparam2(_p0, _p1);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_ast * _in_0;
   ocaml_orm_dialect_t _in_1;
   char * _out_2 = (char *)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_ast *)cdd_unbox_ocaml_orm_ast(_p0);
   _in_1 = (ocaml_orm_dialect_t)Long_val(_p1);
   _rc = ocaml_orm_ast_to_sql(_in_0, _in_1, &_out_2);
@@ -8117,13 +7773,11 @@ value cdd_ocaml_nat_ocaml_orm_ast_exec(value _p0, value _p1);
  */
 value cdd_ocaml_nat_ocaml_orm_ast_exec(value _p0, value _p1) {
   CAMLparam2(_p0, _p1);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_db * _in_0;
   struct ocaml_orm_ast * _in_1;
   struct ocaml_orm_rs * _out_2 = (struct ocaml_orm_rs *)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p0);
   _in_1 = (struct ocaml_orm_ast *)cdd_unbox_ocaml_orm_ast(_p1);
   caml_release_runtime_system();
@@ -8152,11 +7806,9 @@ value cdd_ocaml_nat_ocaml_orm_ast_free(value _p0);
  */
 value cdd_ocaml_nat_ocaml_orm_ast_free(value _p0) {
   CAMLparam1(_p0);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_ast * _in_0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_ast *)cdd_unbox_ocaml_orm_ast(_p0);
   _rc = ocaml_orm_ast_free(_in_0);
   {
@@ -8183,12 +7835,10 @@ value cdd_ocaml_nat_ocaml_orm_dec_from_str(value _p0);
  */
 value cdd_ocaml_nat_ocaml_orm_dec_from_str(value _p0) {
   CAMLparam1(_p0);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   char *_in_0 = NULL;
   struct ocaml_orm_decimal_pod _out_1;
-  (void)_tup;
-  (void)_vtmp;
   memset(&_out_1, 0, sizeof(_out_1));
   {
     size_t _slen = caml_string_length(_p0);
@@ -8223,12 +7873,10 @@ value cdd_ocaml_nat_ocaml_orm_dec_to_str(value _p0);
  */
 value cdd_ocaml_nat_ocaml_orm_dec_to_str(value _p0) {
   CAMLparam1(_p0);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_decimal_pod _in_0;
   char * _out_1 = (char *)0;
-  (void)_tup;
-  (void)_vtmp;
   cdd_ml_to_c_ocaml_orm_decimal_pod(_p0, &_in_0);
   _rc = ocaml_orm_dec_to_str(&_in_0, &_out_1);
   if ((int)_rc != 0) {
@@ -8255,12 +7903,10 @@ value cdd_ocaml_nat_ocaml_orm_dec_from_i64(value _p0);
  */
 value cdd_ocaml_nat_ocaml_orm_dec_from_i64(value _p0) {
   CAMLparam1(_p0);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   int64_t _in_0;
   struct ocaml_orm_decimal_pod _out_1;
-  (void)_tup;
-  (void)_vtmp;
   memset(&_out_1, 0, sizeof(_out_1));
   _in_0 = (int64_t)Int64_val(_p0);
   _rc = ocaml_orm_dec_from_i64(_in_0, &_out_1);
@@ -8288,13 +7934,11 @@ value cdd_ocaml_nat_ocaml_orm_dec_to_i64(value _p0, value _p1);
  */
 value cdd_ocaml_nat_ocaml_orm_dec_to_i64(value _p0, value _p1) {
   CAMLparam2(_p0, _p1);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_decimal_pod _in_0;
   ocaml_orm_round_mode_t _in_1;
   int64_t _out_2 = (int64_t)0;
-  (void)_tup;
-  (void)_vtmp;
   cdd_ml_to_c_ocaml_orm_decimal_pod(_p0, &_in_0);
   _in_1 = (ocaml_orm_round_mode_t)Long_val(_p1);
   _rc = ocaml_orm_dec_to_i64(&_in_0, _in_1, &_out_2);
@@ -8322,13 +7966,11 @@ value cdd_ocaml_nat_ocaml_orm_dec_add(value _p0, value _p1);
  */
 value cdd_ocaml_nat_ocaml_orm_dec_add(value _p0, value _p1) {
   CAMLparam2(_p0, _p1);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_decimal_pod _in_0;
   struct ocaml_orm_decimal_pod _in_1;
   struct ocaml_orm_decimal_pod _out_2;
-  (void)_tup;
-  (void)_vtmp;
   memset(&_out_2, 0, sizeof(_out_2));
   cdd_ml_to_c_ocaml_orm_decimal_pod(_p0, &_in_0);
   cdd_ml_to_c_ocaml_orm_decimal_pod(_p1, &_in_1);
@@ -8357,13 +7999,11 @@ value cdd_ocaml_nat_ocaml_orm_dec_sub(value _p0, value _p1);
  */
 value cdd_ocaml_nat_ocaml_orm_dec_sub(value _p0, value _p1) {
   CAMLparam2(_p0, _p1);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_decimal_pod _in_0;
   struct ocaml_orm_decimal_pod _in_1;
   struct ocaml_orm_decimal_pod _out_2;
-  (void)_tup;
-  (void)_vtmp;
   memset(&_out_2, 0, sizeof(_out_2));
   cdd_ml_to_c_ocaml_orm_decimal_pod(_p0, &_in_0);
   cdd_ml_to_c_ocaml_orm_decimal_pod(_p1, &_in_1);
@@ -8394,15 +8034,13 @@ value cdd_ocaml_nat_ocaml_orm_dec_mul(value _p0, value _p1, value _p2, value _p3
  */
 value cdd_ocaml_nat_ocaml_orm_dec_mul(value _p0, value _p1, value _p2, value _p3) {
   CAMLparam4(_p0, _p1, _p2, _p3);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_decimal_pod _in_0;
   struct ocaml_orm_decimal_pod _in_1;
   int32_t _in_2;
   ocaml_orm_round_mode_t _in_3;
   struct ocaml_orm_decimal_pod _out_4;
-  (void)_tup;
-  (void)_vtmp;
   memset(&_out_4, 0, sizeof(_out_4));
   cdd_ml_to_c_ocaml_orm_decimal_pod(_p0, &_in_0);
   cdd_ml_to_c_ocaml_orm_decimal_pod(_p1, &_in_1);
@@ -8435,15 +8073,13 @@ value cdd_ocaml_nat_ocaml_orm_dec_div(value _p0, value _p1, value _p2, value _p3
  */
 value cdd_ocaml_nat_ocaml_orm_dec_div(value _p0, value _p1, value _p2, value _p3) {
   CAMLparam4(_p0, _p1, _p2, _p3);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_decimal_pod _in_0;
   struct ocaml_orm_decimal_pod _in_1;
   int32_t _in_2;
   ocaml_orm_round_mode_t _in_3;
   struct ocaml_orm_decimal_pod _out_4;
-  (void)_tup;
-  (void)_vtmp;
   memset(&_out_4, 0, sizeof(_out_4));
   cdd_ml_to_c_ocaml_orm_decimal_pod(_p0, &_in_0);
   cdd_ml_to_c_ocaml_orm_decimal_pod(_p1, &_in_1);
@@ -8474,13 +8110,11 @@ value cdd_ocaml_nat_ocaml_orm_dec_cmp(value _p0, value _p1);
  */
 value cdd_ocaml_nat_ocaml_orm_dec_cmp(value _p0, value _p1) {
   CAMLparam2(_p0, _p1);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_decimal_pod _in_0;
   struct ocaml_orm_decimal_pod _in_1;
   int32_t _out_2 = (int32_t)0;
-  (void)_tup;
-  (void)_vtmp;
   cdd_ml_to_c_ocaml_orm_decimal_pod(_p0, &_in_0);
   cdd_ml_to_c_ocaml_orm_decimal_pod(_p1, &_in_1);
   _rc = ocaml_orm_dec_cmp(&_in_0, &_in_1, &_out_2);
@@ -8510,15 +8144,13 @@ value cdd_ocaml_nat_ocaml_orm_dec_rescale(value _p0, value _p1, value _p2, value
  */
 value cdd_ocaml_nat_ocaml_orm_dec_rescale(value _p0, value _p1, value _p2, value _p3) {
   CAMLparam4(_p0, _p1, _p2, _p3);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_decimal_pod _in_0;
   int32_t _in_1;
   int32_t _in_2;
   ocaml_orm_round_mode_t _in_3;
   struct ocaml_orm_decimal_pod _out_4;
-  (void)_tup;
-  (void)_vtmp;
   memset(&_out_4, 0, sizeof(_out_4));
   cdd_ml_to_c_ocaml_orm_decimal_pod(_p0, &_in_0);
   _in_1 = (int32_t)Int32_val(_p1);
@@ -8551,7 +8183,7 @@ value cdd_ocaml_nat_ocaml_orm_dec_to_comp3(value _p0, value _p1, value _p2, valu
  */
 value cdd_ocaml_nat_ocaml_orm_dec_to_comp3(value _p0, value _p1, value _p2, value _p3) {
   CAMLparam4(_p0, _p1, _p2, _p3);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_decimal_pod _in_0;
   int32_t _in_1;
@@ -8559,8 +8191,6 @@ value cdd_ocaml_nat_ocaml_orm_dec_to_comp3(value _p0, value _p1, value _p2, valu
   int32_t _in_3;
   uint8_t *_out_4 = NULL;
   size_t _out_5 = 0;
-  (void)_tup;
-  (void)_vtmp;
   cdd_ml_to_c_ocaml_orm_decimal_pod(_p0, &_in_0);
   _in_1 = (int32_t)Int32_val(_p1);
   _in_2 = (int32_t)Int32_val(_p2);
@@ -8592,14 +8222,12 @@ value cdd_ocaml_nat_ocaml_orm_dec_from_comp3(value _p0, value _p1, value _p2);
  */
 value cdd_ocaml_nat_ocaml_orm_dec_from_comp3(value _p0, value _p1, value _p2) {
   CAMLparam3(_p0, _p1, _p2);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   uint8_t *_in_0 = NULL;
   size_t _in_1;
   int32_t _in_2;
   struct ocaml_orm_decimal_pod _out_3;
-  (void)_tup;
-  (void)_vtmp;
   memset(&_out_3, 0, sizeof(_out_3));
   {
     size_t _blen = caml_string_length(_p0);
@@ -8643,7 +8271,7 @@ value cdd_ocaml_nat_ocaml_orm_dec_to_zoned(value _p0, value _p1, value _p2, valu
 value cdd_ocaml_nat_ocaml_orm_dec_to_zoned(value _p0, value _p1, value _p2, value _p3, value _p4, value _p5, value _p6) {
   CAMLparam5(_p0, _p1, _p2, _p3, _p4);
   CAMLxparam2(_p5, _p6);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_decimal_pod _in_0;
   int32_t _in_1;
@@ -8654,8 +8282,6 @@ value cdd_ocaml_nat_ocaml_orm_dec_to_zoned(value _p0, value _p1, value _p2, valu
   int32_t _in_6;
   uint8_t *_out_7 = NULL;
   size_t _out_8 = 0;
-  (void)_tup;
-  (void)_vtmp;
   cdd_ml_to_c_ocaml_orm_decimal_pod(_p0, &_in_0);
   _in_1 = (int32_t)Int32_val(_p1);
   _in_2 = (int32_t)Int32_val(_p2);
@@ -8688,7 +8314,8 @@ value cdd_ocaml_nat_ocaml_orm_dec_to_zoned_byte(value *argv, int argn);
  * @return Marshaled OCaml result value.
  */
 value cdd_ocaml_nat_ocaml_orm_dec_to_zoned_byte(value *argv, int argn) {
-  (void)argn;
+  if (argn < 7)
+    return Val_unit;
   return cdd_ocaml_nat_ocaml_orm_dec_to_zoned(argv[0], argv[1], argv[2], argv[3], argv[4], argv[5], argv[6]);
 }
 
@@ -8709,7 +8336,7 @@ value cdd_ocaml_nat_ocaml_orm_dec_from_zoned(value _p0, value _p1, value _p2, va
 value cdd_ocaml_nat_ocaml_orm_dec_from_zoned(value _p0, value _p1, value _p2, value _p3, value _p4, value _p5, value _p6) {
   CAMLparam5(_p0, _p1, _p2, _p3, _p4);
   CAMLxparam2(_p5, _p6);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   uint8_t *_in_0 = NULL;
   size_t _in_1;
@@ -8719,8 +8346,6 @@ value cdd_ocaml_nat_ocaml_orm_dec_from_zoned(value _p0, value _p1, value _p2, va
   int32_t _in_5;
   int32_t _in_6;
   struct ocaml_orm_decimal_pod _out_7;
-  (void)_tup;
-  (void)_vtmp;
   memset(&_out_7, 0, sizeof(_out_7));
   {
     size_t _blen = caml_string_length(_p0);
@@ -8761,7 +8386,8 @@ value cdd_ocaml_nat_ocaml_orm_dec_from_zoned_byte(value *argv, int argn);
  * @return Marshaled OCaml result value.
  */
 value cdd_ocaml_nat_ocaml_orm_dec_from_zoned_byte(value *argv, int argn) {
-  (void)argn;
+  if (argn < 7)
+    return Val_unit;
   return cdd_ocaml_nat_ocaml_orm_dec_from_zoned(argv[0], argv[1], argv[2], argv[3], argv[4], argv[5], argv[6]);
 }
 
@@ -8777,15 +8403,13 @@ value cdd_ocaml_nat_ocaml_orm_i64_to_comp(value _p0, value _p1, value _p2);
  */
 value cdd_ocaml_nat_ocaml_orm_i64_to_comp(value _p0, value _p1, value _p2) {
   CAMLparam3(_p0, _p1, _p2);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   int64_t _in_0;
   size_t _in_1;
   int32_t _in_2;
   uint8_t *_out_3 = NULL;
   size_t _out_4 = 0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (int64_t)Int64_val(_p0);
   _in_1 = (size_t)Long_val(_p1);
   _in_2 = (int32_t)Int32_val(_p2);
@@ -8817,15 +8441,13 @@ value cdd_ocaml_nat_ocaml_orm_i64_from_comp(value _p0, value _p1, value _p2, val
  */
 value cdd_ocaml_nat_ocaml_orm_i64_from_comp(value _p0, value _p1, value _p2, value _p3) {
   CAMLparam4(_p0, _p1, _p2, _p3);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   uint8_t *_in_0 = NULL;
   size_t _in_1;
   int32_t _in_2;
   int32_t _in_3;
   int64_t _out_4 = (int64_t)0;
-  (void)_tup;
-  (void)_vtmp;
   {
     size_t _blen = caml_string_length(_p0);
     _in_0 = (uint8_t *)CDD_OCAML_MALLOC(_blen + 1u);
@@ -8864,14 +8486,12 @@ value cdd_ocaml_nat_ocaml_orm_ebcdic_to_utf8(value _p0, value _p1, value _p2);
  */
 value cdd_ocaml_nat_ocaml_orm_ebcdic_to_utf8(value _p0, value _p1, value _p2) {
   CAMLparam3(_p0, _p1, _p2);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   ocaml_orm_codepage_t _in_0;
   uint8_t *_in_1 = NULL;
   size_t _in_2;
   char * _out_3 = (char *)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (ocaml_orm_codepage_t)Long_val(_p0);
   {
     size_t _blen = caml_string_length(_p1);
@@ -8910,15 +8530,13 @@ value cdd_ocaml_nat_ocaml_orm_utf8_to_ebcdic(value _p0, value _p1, value _p2);
  */
 value cdd_ocaml_nat_ocaml_orm_utf8_to_ebcdic(value _p0, value _p1, value _p2) {
   CAMLparam3(_p0, _p1, _p2);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   ocaml_orm_codepage_t _in_0;
   char *_in_1 = NULL;
   size_t _in_2;
   uint8_t *_out_3 = NULL;
   size_t _out_4 = 0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (ocaml_orm_codepage_t)Long_val(_p0);
   {
     size_t _slen = caml_string_length(_p1);
@@ -8959,7 +8577,7 @@ value cdd_ocaml_nat_ocaml_orm_format_alpha(value _p0, value _p1, value _p2, valu
  */
 value cdd_ocaml_nat_ocaml_orm_format_alpha(value _p0, value _p1, value _p2, value _p3, value _p4) {
   CAMLparam5(_p0, _p1, _p2, _p3, _p4);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   char *_in_0 = NULL;
   size_t _in_1;
@@ -8968,8 +8586,6 @@ value cdd_ocaml_nat_ocaml_orm_format_alpha(value _p0, value _p1, value _p2, valu
   int32_t _in_4;
   uint8_t *_out_5 = NULL;
   size_t _out_6 = 0;
-  (void)_tup;
-  (void)_vtmp;
   {
     size_t _slen = caml_string_length(_p0);
     _in_0 = (char *)CDD_OCAML_MALLOC(_slen + 1u);
@@ -9011,15 +8627,13 @@ value cdd_ocaml_nat_ocaml_orm_extract_alpha(value _p0, value _p1, value _p2, val
  */
 value cdd_ocaml_nat_ocaml_orm_extract_alpha(value _p0, value _p1, value _p2, value _p3) {
   CAMLparam4(_p0, _p1, _p2, _p3);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   uint8_t *_in_0 = NULL;
   size_t _in_1;
   ocaml_orm_codepage_t _in_2;
   int32_t _in_3;
   char * _out_4 = (char *)0;
-  (void)_tup;
-  (void)_vtmp;
   {
     size_t _blen = caml_string_length(_p0);
     _in_0 = (uint8_t *)CDD_OCAML_MALLOC(_blen + 1u);
@@ -9059,15 +8673,13 @@ value cdd_ocaml_nat_ocaml_orm_utf8_to_utf16(value _p0, value _p1, value _p2);
  */
 value cdd_ocaml_nat_ocaml_orm_utf8_to_utf16(value _p0, value _p1, value _p2) {
   CAMLparam3(_p0, _p1, _p2);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   char *_in_0 = NULL;
   size_t _in_1;
   int32_t _in_2;
   uint8_t *_out_3 = NULL;
   size_t _out_4 = 0;
-  (void)_tup;
-  (void)_vtmp;
   {
     size_t _slen = caml_string_length(_p0);
     _in_0 = (char *)CDD_OCAML_MALLOC(_slen + 1u);
@@ -9106,14 +8718,12 @@ value cdd_ocaml_nat_ocaml_orm_utf16_to_utf8(value _p0, value _p1, value _p2);
  */
 value cdd_ocaml_nat_ocaml_orm_utf16_to_utf8(value _p0, value _p1, value _p2) {
   CAMLparam3(_p0, _p1, _p2);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   uint8_t *_in_0 = NULL;
   size_t _in_1;
   int32_t _in_2;
   char * _out_3 = (char *)0;
-  (void)_tup;
-  (void)_vtmp;
   {
     size_t _blen = caml_string_length(_p0);
     _in_0 = (uint8_t *)CDD_OCAML_MALLOC(_blen + 1u);
@@ -9151,13 +8761,11 @@ value cdd_ocaml_nat_ocaml_orm_cpy_parse_file(value _p0, value _p1);
  */
 value cdd_ocaml_nat_ocaml_orm_cpy_parse_file(value _p0, value _p1) {
   CAMLparam2(_p0, _p1);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   char *_in_0 = NULL;
   ocaml_orm_cpy_format_t _in_1;
   struct ocaml_orm_copybook * _out_2 = (struct ocaml_orm_copybook *)0;
-  (void)_tup;
-  (void)_vtmp;
   {
     size_t _slen = caml_string_length(_p0);
     _in_0 = (char *)CDD_OCAML_MALLOC(_slen + 1u);
@@ -9195,13 +8803,11 @@ value cdd_ocaml_nat_ocaml_orm_cpy_parse_str(value _p0, value _p1);
  */
 value cdd_ocaml_nat_ocaml_orm_cpy_parse_str(value _p0, value _p1) {
   CAMLparam2(_p0, _p1);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   char *_in_0 = NULL;
   ocaml_orm_cpy_format_t _in_1;
   struct ocaml_orm_copybook * _out_2 = (struct ocaml_orm_copybook *)0;
-  (void)_tup;
-  (void)_vtmp;
   {
     size_t _slen = caml_string_length(_p0);
     _in_0 = (char *)CDD_OCAML_MALLOC(_slen + 1u);
@@ -9236,12 +8842,10 @@ value cdd_ocaml_nat_ocaml_orm_cpy_get_info(value _p0);
  */
 value cdd_ocaml_nat_ocaml_orm_cpy_get_info(value _p0) {
   CAMLparam1(_p0);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   const struct ocaml_orm_copybook * _in_0;
   struct ocaml_orm_cpy_info _out_1;
-  (void)_tup;
-  (void)_vtmp;
   memset(&_out_1, 0, sizeof(_out_1));
   _in_0 = (const struct ocaml_orm_copybook *)cdd_unbox_ocaml_orm_copybook(_p0);
   _rc = ocaml_orm_cpy_get_info(_in_0, &_out_1);
@@ -9269,13 +8873,11 @@ value cdd_ocaml_nat_ocaml_orm_cpy_get_field_info(value _p0, value _p1);
  */
 value cdd_ocaml_nat_ocaml_orm_cpy_get_field_info(value _p0, value _p1) {
   CAMLparam2(_p0, _p1);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   const struct ocaml_orm_copybook * _in_0;
   size_t _in_1;
   struct ocaml_orm_col_info _out_2;
-  (void)_tup;
-  (void)_vtmp;
   memset(&_out_2, 0, sizeof(_out_2));
   _in_0 = (const struct ocaml_orm_copybook *)cdd_unbox_ocaml_orm_copybook(_p0);
   _in_1 = (size_t)Long_val(_p1);
@@ -9304,13 +8906,11 @@ value cdd_ocaml_nat_ocaml_orm_cpy_emit_ddl(value _p0, value _p1);
  */
 value cdd_ocaml_nat_ocaml_orm_cpy_emit_ddl(value _p0, value _p1) {
   CAMLparam2(_p0, _p1);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   const struct ocaml_orm_copybook * _in_0;
   ocaml_orm_dialect_t _in_1;
   char * _out_2 = (char *)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (const struct ocaml_orm_copybook *)cdd_unbox_ocaml_orm_copybook(_p0);
   _in_1 = (ocaml_orm_dialect_t)Long_val(_p1);
   _rc = ocaml_orm_cpy_emit_ddl(_in_0, _in_1, &_out_2);
@@ -9340,14 +8940,12 @@ value cdd_ocaml_nat_ocaml_orm_sql_to_cpy(value _p0, value _p1, value _p2);
  */
 value cdd_ocaml_nat_ocaml_orm_sql_to_cpy(value _p0, value _p1, value _p2) {
   CAMLparam3(_p0, _p1, _p2);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   char *_in_0 = NULL;
   ocaml_orm_cpy_format_t _in_1;
   int32_t _in_2;
   char * _out_3 = (char *)0;
-  (void)_tup;
-  (void)_vtmp;
   {
     size_t _slen = caml_string_length(_p0);
     _in_0 = (char *)CDD_OCAML_MALLOC(_slen + 1u);
@@ -9385,12 +8983,10 @@ value cdd_ocaml_nat_ocaml_orm_cpy_validate_88(value _p0, value _p1);
  */
 value cdd_ocaml_nat_ocaml_orm_cpy_validate_88(value _p0, value _p1) {
   CAMLparam2(_p0, _p1);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   const struct ocaml_orm_copybook * _in_0;
   char *_in_1 = NULL;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (const struct ocaml_orm_copybook *)cdd_unbox_ocaml_orm_copybook(_p0);
   {
     size_t _slen = caml_string_length(_p1);
@@ -9425,7 +9021,7 @@ value cdd_ocaml_nat_ocaml_orm_cpy_pack_wire(value _p0, value _p1, value _p2, val
  */
 value cdd_ocaml_nat_ocaml_orm_cpy_pack_wire(value _p0, value _p1, value _p2, value _p3) {
   CAMLparam4(_p0, _p1, _p2, _p3);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   const struct ocaml_orm_copybook * _in_0;
   char *_in_1 = NULL;
@@ -9433,8 +9029,6 @@ value cdd_ocaml_nat_ocaml_orm_cpy_pack_wire(value _p0, value _p1, value _p2, val
   int32_t _in_3;
   uint8_t *_out_4 = NULL;
   size_t _out_5 = 0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (const struct ocaml_orm_copybook *)cdd_unbox_ocaml_orm_copybook(_p0);
   {
     size_t _slen = caml_string_length(_p1);
@@ -9476,7 +9070,7 @@ value cdd_ocaml_nat_ocaml_orm_cpy_unpack_wire(value _p0, value _p1, value _p2, v
  */
 value cdd_ocaml_nat_ocaml_orm_cpy_unpack_wire(value _p0, value _p1, value _p2, value _p3, value _p4) {
   CAMLparam5(_p0, _p1, _p2, _p3, _p4);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   const struct ocaml_orm_copybook * _in_0;
   uint8_t *_in_1 = NULL;
@@ -9484,8 +9078,6 @@ value cdd_ocaml_nat_ocaml_orm_cpy_unpack_wire(value _p0, value _p1, value _p2, v
   ocaml_orm_codepage_t _in_3;
   int32_t _in_4;
   char * _out_5 = (char *)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (const struct ocaml_orm_copybook *)cdd_unbox_ocaml_orm_copybook(_p0);
   {
     size_t _blen = caml_string_length(_p1);
@@ -9526,13 +9118,11 @@ value cdd_ocaml_nat_ocaml_orm_cpy_crud_create_table(value _p0, value _p1, value 
  */
 value cdd_ocaml_nat_ocaml_orm_cpy_crud_create_table(value _p0, value _p1, value _p2) {
   CAMLparam3(_p0, _p1, _p2);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_db * _in_0;
   const struct ocaml_orm_copybook * _in_1;
   ocaml_orm_dialect_t _in_2;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p0);
   _in_1 = (const struct ocaml_orm_copybook *)cdd_unbox_ocaml_orm_copybook(_p1);
   _in_2 = (ocaml_orm_dialect_t)Long_val(_p2);
@@ -9565,7 +9155,7 @@ value cdd_ocaml_nat_ocaml_orm_cpy_crud_insert(value _p0, value _p1, value _p2, v
 value cdd_ocaml_nat_ocaml_orm_cpy_crud_insert(value _p0, value _p1, value _p2, value _p3, value _p4, value _p5) {
   CAMLparam5(_p0, _p1, _p2, _p3, _p4);
   CAMLxparam1(_p5);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_db * _in_0;
   const struct ocaml_orm_copybook * _in_1;
@@ -9573,8 +9163,6 @@ value cdd_ocaml_nat_ocaml_orm_cpy_crud_insert(value _p0, value _p1, value _p2, v
   size_t _in_3;
   ocaml_orm_codepage_t _in_4;
   int32_t _in_5;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p0);
   _in_1 = (const struct ocaml_orm_copybook *)cdd_unbox_ocaml_orm_copybook(_p1);
   {
@@ -9612,7 +9200,8 @@ value cdd_ocaml_nat_ocaml_orm_cpy_crud_insert_byte(value *argv, int argn);
  * @return Marshaled OCaml result value.
  */
 value cdd_ocaml_nat_ocaml_orm_cpy_crud_insert_byte(value *argv, int argn) {
-  (void)argn;
+  if (argn < 6)
+    return Val_unit;
   return cdd_ocaml_nat_ocaml_orm_cpy_crud_insert(argv[0], argv[1], argv[2], argv[3], argv[4], argv[5]);
 }
 
@@ -9632,7 +9221,7 @@ value cdd_ocaml_nat_ocaml_orm_cpy_crud_upsert(value _p0, value _p1, value _p2, v
 value cdd_ocaml_nat_ocaml_orm_cpy_crud_upsert(value _p0, value _p1, value _p2, value _p3, value _p4, value _p5) {
   CAMLparam5(_p0, _p1, _p2, _p3, _p4);
   CAMLxparam1(_p5);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_db * _in_0;
   const struct ocaml_orm_copybook * _in_1;
@@ -9640,8 +9229,6 @@ value cdd_ocaml_nat_ocaml_orm_cpy_crud_upsert(value _p0, value _p1, value _p2, v
   size_t _in_3;
   ocaml_orm_codepage_t _in_4;
   int32_t _in_5;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p0);
   _in_1 = (const struct ocaml_orm_copybook *)cdd_unbox_ocaml_orm_copybook(_p1);
   {
@@ -9679,7 +9266,8 @@ value cdd_ocaml_nat_ocaml_orm_cpy_crud_upsert_byte(value *argv, int argn);
  * @return Marshaled OCaml result value.
  */
 value cdd_ocaml_nat_ocaml_orm_cpy_crud_upsert_byte(value *argv, int argn) {
-  (void)argn;
+  if (argn < 6)
+    return Val_unit;
   return cdd_ocaml_nat_ocaml_orm_cpy_crud_upsert(argv[0], argv[1], argv[2], argv[3], argv[4], argv[5]);
 }
 
@@ -9697,7 +9285,7 @@ value cdd_ocaml_nat_ocaml_orm_cpy_crud_find_i32(value _p0, value _p1, value _p2,
  */
 value cdd_ocaml_nat_ocaml_orm_cpy_crud_find_i32(value _p0, value _p1, value _p2, value _p3, value _p4) {
   CAMLparam5(_p0, _p1, _p2, _p3, _p4);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_db * _in_0;
   const struct ocaml_orm_copybook * _in_1;
@@ -9706,8 +9294,6 @@ value cdd_ocaml_nat_ocaml_orm_cpy_crud_find_i32(value _p0, value _p1, value _p2,
   int32_t _in_4;
   uint8_t *_out_5 = NULL;
   size_t _out_6 = 0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p0);
   _in_1 = (const struct ocaml_orm_copybook *)cdd_unbox_ocaml_orm_copybook(_p1);
   _in_2 = (int32_t)Int32_val(_p2);
@@ -9744,7 +9330,7 @@ value cdd_ocaml_nat_ocaml_orm_cpy_crud_find_str(value _p0, value _p1, value _p2,
  */
 value cdd_ocaml_nat_ocaml_orm_cpy_crud_find_str(value _p0, value _p1, value _p2, value _p3, value _p4) {
   CAMLparam5(_p0, _p1, _p2, _p3, _p4);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_db * _in_0;
   const struct ocaml_orm_copybook * _in_1;
@@ -9753,8 +9339,6 @@ value cdd_ocaml_nat_ocaml_orm_cpy_crud_find_str(value _p0, value _p1, value _p2,
   int32_t _in_4;
   uint8_t *_out_5 = NULL;
   size_t _out_6 = 0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p0);
   _in_1 = (const struct ocaml_orm_copybook *)cdd_unbox_ocaml_orm_copybook(_p1);
   {
@@ -9801,7 +9385,7 @@ value cdd_ocaml_nat_ocaml_orm_cpy_crud_update(value _p0, value _p1, value _p2, v
 value cdd_ocaml_nat_ocaml_orm_cpy_crud_update(value _p0, value _p1, value _p2, value _p3, value _p4, value _p5) {
   CAMLparam5(_p0, _p1, _p2, _p3, _p4);
   CAMLxparam1(_p5);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_db * _in_0;
   const struct ocaml_orm_copybook * _in_1;
@@ -9809,8 +9393,6 @@ value cdd_ocaml_nat_ocaml_orm_cpy_crud_update(value _p0, value _p1, value _p2, v
   size_t _in_3;
   ocaml_orm_codepage_t _in_4;
   int32_t _in_5;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p0);
   _in_1 = (const struct ocaml_orm_copybook *)cdd_unbox_ocaml_orm_copybook(_p1);
   {
@@ -9848,7 +9430,8 @@ value cdd_ocaml_nat_ocaml_orm_cpy_crud_update_byte(value *argv, int argn);
  * @return Marshaled OCaml result value.
  */
 value cdd_ocaml_nat_ocaml_orm_cpy_crud_update_byte(value *argv, int argn) {
-  (void)argn;
+  if (argn < 6)
+    return Val_unit;
   return cdd_ocaml_nat_ocaml_orm_cpy_crud_update(argv[0], argv[1], argv[2], argv[3], argv[4], argv[5]);
 }
 
@@ -9864,13 +9447,11 @@ value cdd_ocaml_nat_ocaml_orm_cpy_crud_delete_i32(value _p0, value _p1, value _p
  */
 value cdd_ocaml_nat_ocaml_orm_cpy_crud_delete_i32(value _p0, value _p1, value _p2) {
   CAMLparam3(_p0, _p1, _p2);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_db * _in_0;
   const struct ocaml_orm_copybook * _in_1;
   int32_t _in_2;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p0);
   _in_1 = (const struct ocaml_orm_copybook *)cdd_unbox_ocaml_orm_copybook(_p1);
   _in_2 = (int32_t)Int32_val(_p2);
@@ -9897,11 +9478,9 @@ value cdd_ocaml_nat_ocaml_orm_cpy_free(value _p0);
  */
 value cdd_ocaml_nat_ocaml_orm_cpy_free(value _p0) {
   CAMLparam1(_p0);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_copybook * _in_0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_copybook *)cdd_unbox_ocaml_orm_copybook(_p0);
   _rc = ocaml_orm_cpy_free(_in_0);
   {
@@ -9929,13 +9508,11 @@ value cdd_ocaml_nat_ocaml_orm_mig_init(value _p0, value _p1);
  */
 value cdd_ocaml_nat_ocaml_orm_mig_init(value _p0, value _p1) {
   CAMLparam2(_p0, _p1);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_db * _in_0;
   char *_in_1 = NULL;
   struct ocaml_orm_migration * _out_2 = (struct ocaml_orm_migration *)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p0);
   {
     size_t _slen = caml_string_length(_p1);
@@ -9973,13 +9550,11 @@ value cdd_ocaml_nat_ocaml_orm_mig_up(value _p0, value _p1);
  */
 value cdd_ocaml_nat_ocaml_orm_mig_up(value _p0, value _p1) {
   CAMLparam2(_p0, _p1);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_migration * _in_0;
   int32_t _in_1;
   int32_t _out_2 = (int32_t)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_migration *)cdd_unbox_ocaml_orm_migration(_p0);
   _in_1 = (int32_t)Int32_val(_p1);
   caml_release_runtime_system();
@@ -10010,13 +9585,11 @@ value cdd_ocaml_nat_ocaml_orm_mig_down(value _p0, value _p1, value _p2);
  */
 value cdd_ocaml_nat_ocaml_orm_mig_down(value _p0, value _p1, value _p2) {
   CAMLparam3(_p0, _p1, _p2);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_migration * _in_0;
   size_t _in_1;
   int32_t _in_2;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_migration *)cdd_unbox_ocaml_orm_migration(_p0);
   _in_1 = (size_t)Long_val(_p1);
   _in_2 = (int32_t)Int32_val(_p2);
@@ -10043,12 +9616,10 @@ value cdd_ocaml_nat_ocaml_orm_mig_verify(value _p0);
  */
 value cdd_ocaml_nat_ocaml_orm_mig_verify(value _p0) {
   CAMLparam1(_p0);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_migration * _in_0;
   int32_t _out_1 = (int32_t)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_migration *)cdd_unbox_ocaml_orm_migration(_p0);
   caml_release_runtime_system();
   _rc = ocaml_orm_mig_verify(_in_0, &_out_1);
@@ -10081,8 +9652,6 @@ value cdd_ocaml_nat_ocaml_orm_mig_version(value _p0) {
   struct ocaml_orm_migration * _in_0;
   char * _out_1 = (char *)0;
   int32_t _out_2 = (int32_t)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_migration *)cdd_unbox_ocaml_orm_migration(_p0);
   caml_release_runtime_system();
   _rc = ocaml_orm_mig_version(_in_0, &_out_1, &_out_2);
@@ -10117,11 +9686,9 @@ value cdd_ocaml_nat_ocaml_orm_mig_free(value _p0);
  */
 value cdd_ocaml_nat_ocaml_orm_mig_free(value _p0) {
   CAMLparam1(_p0);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_migration * _in_0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_migration *)cdd_unbox_ocaml_orm_migration(_p0);
   _rc = ocaml_orm_mig_free(_in_0);
   {
@@ -10149,13 +9716,11 @@ value cdd_ocaml_nat_ocaml_orm_inspect_table(value _p0, value _p1);
  */
 value cdd_ocaml_nat_ocaml_orm_inspect_table(value _p0, value _p1) {
   CAMLparam2(_p0, _p1);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_db * _in_0;
   char *_in_1 = NULL;
   struct ocaml_orm_rs * _out_2 = (struct ocaml_orm_rs *)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p0);
   {
     size_t _slen = caml_string_length(_p1);
@@ -10192,12 +9757,10 @@ value cdd_ocaml_nat_ocaml_orm_sql_parse_ddl_json(value _p0);
  */
 value cdd_ocaml_nat_ocaml_orm_sql_parse_ddl_json(value _p0) {
   CAMLparam1(_p0);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   char *_in_0 = NULL;
   char * _out_1 = (char *)0;
-  (void)_tup;
-  (void)_vtmp;
   {
     size_t _slen = caml_string_length(_p0);
     _in_0 = (char *)CDD_OCAML_MALLOC(_slen + 1u);
@@ -10241,8 +9804,6 @@ value cdd_ocaml_nat_ocaml_orm_schema_diff_sql(value _p0, value _p1, value _p2) {
   ocaml_orm_dialect_t _in_2;
   char * _out_3 = (char *)0;
   char * _out_4 = (char *)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (const struct ocaml_orm_schema *)cdd_unbox_ocaml_orm_schema(_p0);
   _in_1 = (const struct ocaml_orm_schema *)cdd_unbox_ocaml_orm_schema(_p1);
   _in_2 = (ocaml_orm_dialect_t)Long_val(_p2);
@@ -10281,15 +9842,13 @@ value cdd_ocaml_nat_ocaml_orm_emit_create_index_sql(value _p0, value _p1, value 
  */
 value cdd_ocaml_nat_ocaml_orm_emit_create_index_sql(value _p0, value _p1, value _p2, value _p3) {
   CAMLparam4(_p0, _p1, _p2, _p3);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   char *_in_0 = NULL;
   char *_in_1 = NULL;
   char *_in_2 = NULL;
   int32_t _in_3;
   char * _out_4 = (char *)0;
-  (void)_tup;
-  (void)_vtmp;
   {
     size_t _slen = caml_string_length(_p0);
     _in_0 = (char *)CDD_OCAML_MALLOC(_slen + 1u);
@@ -10343,12 +9902,10 @@ value cdd_ocaml_nat_ocaml_orm_emit_drop_index_sql(value _p0);
  */
 value cdd_ocaml_nat_ocaml_orm_emit_drop_index_sql(value _p0) {
   CAMLparam1(_p0);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   char *_in_0 = NULL;
   char * _out_1 = (char *)0;
-  (void)_tup;
-  (void)_vtmp;
   {
     size_t _slen = caml_string_length(_p0);
     _in_0 = (char *)CDD_OCAML_MALLOC(_slen + 1u);
@@ -10383,12 +9940,10 @@ value cdd_ocaml_nat_ocaml_orm_shard_create(value _p0);
  */
 value cdd_ocaml_nat_ocaml_orm_shard_create(value _p0) {
   CAMLparam1(_p0);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   size_t _in_0;
   struct ocaml_orm_shard * _out_1 = (struct ocaml_orm_shard *)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (size_t)Long_val(_p0);
   _rc = ocaml_orm_shard_create(_in_0, &_out_1);
   if ((int)_rc != 0) {
@@ -10416,13 +9971,11 @@ value cdd_ocaml_nat_ocaml_orm_shard_add_node(value _p0, value _p1, value _p2);
  */
 value cdd_ocaml_nat_ocaml_orm_shard_add_node(value _p0, value _p1, value _p2) {
   CAMLparam3(_p0, _p1, _p2);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_shard * _in_0;
   size_t _in_1;
   struct ocaml_orm_db * _in_2;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_shard *)cdd_unbox_ocaml_orm_shard(_p0);
   _in_1 = (size_t)Long_val(_p1);
   _in_2 = (struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p2);
@@ -10448,13 +10001,11 @@ value cdd_ocaml_nat_ocaml_orm_shard_route_i64(value _p0, value _p1);
  */
 value cdd_ocaml_nat_ocaml_orm_shard_route_i64(value _p0, value _p1) {
   CAMLparam2(_p0, _p1);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_shard * _in_0;
   int64_t _in_1;
   size_t _out_2 = (size_t)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_shard *)cdd_unbox_ocaml_orm_shard(_p0);
   _in_1 = (int64_t)Int64_val(_p1);
   _rc = ocaml_orm_shard_route_i64(_in_0, _in_1, &_out_2);
@@ -10482,13 +10033,11 @@ value cdd_ocaml_nat_ocaml_orm_shard_route_str(value _p0, value _p1);
  */
 value cdd_ocaml_nat_ocaml_orm_shard_route_str(value _p0, value _p1) {
   CAMLparam2(_p0, _p1);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_shard * _in_0;
   char *_in_1 = NULL;
   size_t _out_2 = (size_t)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_shard *)cdd_unbox_ocaml_orm_shard(_p0);
   {
     size_t _slen = caml_string_length(_p1);
@@ -10524,13 +10073,11 @@ value cdd_ocaml_nat_ocaml_orm_shard_scatter_gather_sql(value _p0, value _p1);
  */
 value cdd_ocaml_nat_ocaml_orm_shard_scatter_gather_sql(value _p0, value _p1) {
   CAMLparam2(_p0, _p1);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_shard * _in_0;
   char *_in_1 = NULL;
   struct ocaml_orm_rs * _out_2 = (struct ocaml_orm_rs *)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_shard *)cdd_unbox_ocaml_orm_shard(_p0);
   {
     size_t _slen = caml_string_length(_p1);
@@ -10567,11 +10114,9 @@ value cdd_ocaml_nat_ocaml_orm_shard_free(value _p0);
  */
 value cdd_ocaml_nat_ocaml_orm_shard_free(value _p0) {
   CAMLparam1(_p0);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_shard * _in_0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_shard *)cdd_unbox_ocaml_orm_shard(_p0);
   _rc = ocaml_orm_shard_free(_in_0);
   {
@@ -10598,12 +10143,9 @@ value cdd_ocaml_nat_ocaml_orm_uuid_v4(value _unit);
  */
 value cdd_ocaml_nat_ocaml_orm_uuid_v4(value _unit) {
   CAMLparam1(_unit);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   char * _out_0 = (char *)0;
-  (void)_tup;
-  (void)_vtmp;
-  (void)_unit;
   _rc = ocaml_orm_uuid_v4(&_out_0);
   if ((int)_rc != 0) {
     _res = caml_alloc(1u, 1);
@@ -10629,12 +10171,10 @@ value cdd_ocaml_nat_ocaml_orm_odbc_get_sqlstate(value _p0);
  */
 value cdd_ocaml_nat_ocaml_orm_odbc_get_sqlstate(value _p0) {
   CAMLparam1(_p0);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal2(_res, _vtmp);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_db * _in_0;
   char * _out_1 = (char *)0;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p0);
   _rc = ocaml_orm_odbc_get_sqlstate(_in_0, &_out_1);
   if ((int)_rc != 0) {
@@ -10662,12 +10202,10 @@ value cdd_ocaml_nat_ocaml_orm_odbc_set_isolation(value _p0, value _p1);
  */
 value cdd_ocaml_nat_ocaml_orm_odbc_set_isolation(value _p0, value _p1) {
   CAMLparam2(_p0, _p1);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_db * _in_0;
   ocaml_orm_isolation_t _in_1;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p0);
   _in_1 = (ocaml_orm_isolation_t)Long_val(_p1);
   caml_release_runtime_system();
@@ -10697,15 +10235,13 @@ value cdd_ocaml_nat_ocaml_orm_db2_set_client_info(value _p0, value _p1, value _p
  */
 value cdd_ocaml_nat_ocaml_orm_db2_set_client_info(value _p0, value _p1, value _p2, value _p3, value _p4) {
   CAMLparam5(_p0, _p1, _p2, _p3, _p4);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_db * _in_0;
   char *_in_1 = NULL;
   char *_in_2 = NULL;
   char *_in_3 = NULL;
   char *_in_4 = NULL;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p0);
   {
     size_t _slen = caml_string_length(_p1);
@@ -10767,12 +10303,10 @@ value cdd_ocaml_nat_ocaml_orm_db2_set_schema(value _p0, value _p1);
  */
 value cdd_ocaml_nat_ocaml_orm_db2_set_schema(value _p0, value _p1) {
   CAMLparam2(_p0, _p1);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_db * _in_0;
   char *_in_1 = NULL;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p0);
   {
     size_t _slen = caml_string_length(_p1);
@@ -10807,12 +10341,10 @@ value cdd_ocaml_nat_ocaml_orm_db2_set_isolation(value _p0, value _p1);
  */
 value cdd_ocaml_nat_ocaml_orm_db2_set_isolation(value _p0, value _p1) {
   CAMLparam2(_p0, _p1);
-  CAMLlocal3(_res, _tup, _vtmp);
+  CAMLlocal1(_res);
   ocaml_orm_error_t _rc;
   struct ocaml_orm_db * _in_0;
   ocaml_orm_isolation_t _in_1;
-  (void)_tup;
-  (void)_vtmp;
   _in_0 = (struct ocaml_orm_db *)cdd_unbox_ocaml_orm_db(_p0);
   _in_1 = (ocaml_orm_isolation_t)Long_val(_p1);
   caml_release_runtime_system();

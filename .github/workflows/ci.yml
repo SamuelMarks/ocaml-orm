@@ -1,0 +1,536 @@
+name: CI & Release
+
+on:
+  push:
+    branches:
+      - master
+      - main
+    tags:
+      - "v*"
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: >-
+    ${{ !startsWith(github.ref, 'refs/tags/v') &&
+        github.ref != 'refs/heads/master' &&
+        github.ref != 'refs/heads/main' }}
+
+env:
+  OCAML_VERSION: 5.5.x
+
+jobs:
+  pre-commit:
+    name: Pre-Commit All Hooks (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-24.04
+          - macos-15
+    steps:
+      - name: Checkout ocaml-orm
+        uses: actions/checkout@v7
+
+      - name: Install system dependencies (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential \
+            clang \
+            cmake \
+            cppcheck \
+            doxygen \
+            graphviz \
+            libclang-dev \
+            libffi-dev \
+            libsqlite3-dev \
+            libssl-dev \
+            llvm \
+            ninja-build \
+            pkg-config
+
+      - name: Install system dependencies (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew install cmake cppcheck doxygen ninja pkgconf
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Set up OCaml ${{ env.OCAML_VERSION }}
+        uses: ocaml/setup-ocaml@v3
+        with:
+          ocaml-compiler: ${{ env.OCAML_VERSION }}
+
+      - name: Install OCaml quality, doc & coverage dependencies
+        run: |
+          opam install dune odoc bisect_ppx_ng ctypes ctypes-foreign -y
+
+      - name: Cache pre-commit PyPI environments
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/pre-commit
+          key: pre-commit-v2-${{ runner.os }}-${{ hashFiles('.pre-commit-config.yaml', 'pyproject.toml') }}
+          restore-keys: |
+            pre-commit-v2-${{ runner.os }}-
+
+      - name: Install pre-commit
+        run: |
+          python -m pip install --upgrade pip "pre-commit>=4.0.0"
+
+      - name: Run all pre-commit hooks (PyPI fmt, lint, build, test, 100% doc & test coverage)
+        run: |
+          pre-commit run --all-files --show-diff-on-failure --verbose
+
+      - name: Verify clean working tree after hooks & shields check
+        run: |
+          git diff --exit-code
+
+      - name: Upload 100% coverage & documentation audit reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-reports-${{ matrix.os }}
+          path: |
+            UNDERCOVERED.md
+            coverage.summary
+            coverage.xml
+          if-no-files-found: ignore
+
+  c89-matrix:
+    name: ISO C89 Compiler, ASan+UBSan & Coverage (${{ matrix.os }} / ${{ matrix.cc }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            cc: gcc
+            run_gcovr: true
+          - os: ubuntu-24.04
+            cc: clang
+            run_gcovr: false
+          - os: macos-15
+            cc: clang
+            run_gcovr: false
+    steps:
+      - name: Checkout ocaml-orm
+        uses: actions/checkout@v7
+
+      - name: Install C89 & sanitizer dependencies (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential \
+            clang \
+            cmake \
+            cppcheck \
+            libclang-dev \
+            libsqlite3-dev \
+            libssl-dev \
+            llvm \
+            ninja-build \
+            pkg-config
+
+      - name: Install C89 & sanitizer dependencies (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew install cmake cppcheck ninja pkgconf
+
+      - name: Set up Python 3.12 & PyPI C analysis tools
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install PyPI clang-format, gcovr & libclang
+        run: |
+          python -m pip install --upgrade pip \
+            "clang-format>=18.0.0" \
+            "gcovr>=8.0" \
+            "libclang>=18.0.0"
+
+      - name: Verify C89 formatting & cppcheck static analysis
+        run: |
+          clang-format --dry-run --Werror include/*.h src/c/*.h src/c/*.c tests/c/*.h tests/c/*.c
+          cppcheck --error-exitcode=1 --enable=warning,performance,portability \
+            --suppress=missingIncludeSystem -I include -I src/c include src/c
+
+      - name: Build & test strict ISO C89 Release suite
+        env:
+          CC: ${{ matrix.cc }}
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build -j4
+          ctest --test-dir build --output-on-failure
+          python scripts/check_enum_returns_clang.py include src/c -p build
+
+      - name: Build & test ISO C89 ASan + UBSan suite
+        env:
+          CC: ${{ matrix.cc }}
+        run: |
+          cmake -S . -B build_asan -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DOCAML_ORM_ENABLE_ASAN=ON
+          cmake --build build_asan -j4
+          ctest --test-dir build_asan --output-on-failure
+
+      - name: Enforce 100% C89 fn/line/branch test & doc coverage
+        if: matrix.run_gcovr
+        env:
+          CC: ${{ matrix.cc }}
+        run: |
+          cmake -S . -B build_cov -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DOCAML_ORM_ENABLE_COVERAGE=ON
+          cmake --build build_cov -j4
+          ctest --test-dir build_cov --output-on-failure
+          python scripts/generate_undercovered.py --doc --coverage --build-dir build_cov
+
+  python-matrix:
+    name: Python Tooling, 100% Coverage & Wheel (${{ matrix.os }} / py${{ matrix.python-version }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            python-version: "3.10"
+            upload_pkg: false
+          - os: ubuntu-24.04
+            python-version: "3.12"
+            upload_pkg: true
+          - os: ubuntu-24.04
+            python-version: "3.13"
+            upload_pkg: false
+          - os: macos-15
+            python-version: "3.12"
+            upload_pkg: false
+          - os: windows-2022
+            python-version: "3.12"
+            upload_pkg: false
+    steps:
+      - name: Checkout ocaml-orm
+        uses: actions/checkout@v7
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install Python package & dev dependencies
+        run: |
+          python -m pip install --upgrade pip hatchling
+          python -m pip install -e ".[dev]"
+
+      - name: Run ruff format, strongest ruff lints, strict mypy & 100% doc check
+        run: |
+          ruff format --check scripts tests/python
+          ruff check scripts tests/python
+          mypy --strict --ignore-missing-imports scripts tests/python
+          python scripts/check_python_docs.py scripts tests/python
+
+      - name: Run pytest with 100% line & branch coverage
+        run: |
+          python -m coverage run --branch --source=scripts -m pytest -q tests/python
+          python -m coverage report --fail-under=100 --show-missing
+
+      - name: Build PEP 517 Python wheel & sdist and verify metadata via twine
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            VER="${GITHUB_REF#refs/tags/}"
+          else
+            VER="v0.1.0-${GITHUB_SHA::7}"
+          fi
+          python scripts/package_release.py \
+            --mode python \
+            --version "${VER}" \
+            --repo-root . \
+            --out-dir dist_py
+          twine check dist_py/*.whl dist_py/*.tar.gz
+
+      - name: Upload Python wheel & sdist release artifact
+        if: matrix.upload_pkg
+        uses: actions/upload-artifact@v7
+        with:
+          name: pkg-python
+          path: |
+            dist_py/ocaml_orm_tools-*
+          if-no-files-found: error
+
+  matrix-build-test:
+    name: Build, Test & Package (${{ matrix.os_name }}-${{ matrix.arch }})
+    runs-on: ${{ matrix.runs_on }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runs_on: ubuntu-24.04
+            os_name: linux
+            arch: x86_64
+          - runs_on: ubuntu-24.04-arm
+            os_name: linux
+            arch: aarch64
+          - runs_on: macos-15
+            os_name: macos
+            arch: aarch64
+          - runs_on: macos-15-intel
+            os_name: macos
+            arch: x86_64
+          - runs_on: windows-2022
+            os_name: windows
+            arch: x86_64
+    steps:
+      - name: Checkout ocaml-orm
+        uses: actions/checkout@v7
+
+      - name: Install native system libraries (Linux)
+        if: matrix.os_name == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential \
+            cmake \
+            libffi-dev \
+            libsqlite3-dev \
+            libssl-dev \
+            ninja-build \
+            pkg-config
+
+      - name: Install native system libraries (macOS)
+        if: matrix.os_name == 'macos'
+        run: |
+          brew install cmake ninja pkgconf
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Set up OCaml ${{ env.OCAML_VERSION }}
+        uses: ocaml/setup-ocaml@v3
+        with:
+          ocaml-compiler: ${{ env.OCAML_VERSION }}
+          windows-environment: msys2
+
+      - name: Install OCaml SDK, test & doc dependencies
+        run: |
+          opam install dune odoc bisect_ppx_ng ctypes ctypes-foreign -y
+
+      - name: Build C89 FFI facade & run CTest suites (POSIX)
+        if: matrix.os_name != 'windows'
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build -j4
+          ctest --test-dir build --output-on-failure
+
+      - name: Install MSYS2 SQLite3/CMake & run C89 CTest suites (Windows)
+        if: matrix.os_name == 'windows'
+        id: win_env
+        shell: bash
+        run: |
+          OCAML_CC="$(opam exec -- ocamlc -config-var bytecomp_c_compiler | awk '{print $1}')"
+          MINGW_CC="$(opam exec -- sh -c "command -v $OCAML_CC")"
+          MINGW_BIN_DIR="$(cd "$(dirname "$MINGW_CC")" && pwd)"
+          MINGW_SUBSYS_DIR="$(cd "$MINGW_BIN_DIR/.." && pwd)"
+          MSYS_ROOT_DIR="$(cd "$MINGW_SUBSYS_DIR/.." && pwd)"
+          case "$(basename "$MINGW_SUBSYS_DIR")" in
+            ucrt64*) PKG_PREFIX="mingw-w64-ucrt-x86_64-" ;;
+            *)       PKG_PREFIX="mingw-w64-x86_64-" ;;
+          esac
+          PACMAN_BIN="$MSYS_ROOT_DIR/usr/bin/pacman.exe"
+          if [ ! -x "$PACMAN_BIN" ]; then
+            PACMAN_BIN="$(command -v pacman)"
+          fi
+          "$PACMAN_BIN" -S --noconfirm --needed \
+            "${PKG_PREFIX}cmake" \
+            "${PKG_PREFIX}ninja" \
+            "${PKG_PREFIX}pkgconf" \
+            "${PKG_PREFIX}sqlite3" \
+            "${PKG_PREFIX}libffi"
+          export PATH="$MINGW_BIN_DIR:$PATH"
+          if command -v cygpath >/dev/null 2>&1; then
+            MINGW_CC_WIN="$(cygpath -m "$MINGW_CC")"
+            MINGW_BIN_WIN="$(cygpath -w "$MINGW_BIN_DIR")"
+          else
+            MINGW_CC_WIN="$MINGW_CC"
+            MINGW_BIN_WIN="$MINGW_BIN_DIR"
+          fi
+          echo "$MINGW_BIN_WIN" >> "$GITHUB_PATH"
+          echo "mingw_bin_dir=$MINGW_BIN_DIR" >> "$GITHUB_OUTPUT"
+          "$MINGW_BIN_DIR/cmake.exe" -S . -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER="$MINGW_CC_WIN"
+          "$MINGW_BIN_DIR/cmake.exe" --build build -j4
+          "$MINGW_BIN_DIR/ctest.exe" --test-dir build --output-on-failure
+
+      - name: Build OCaml 5.5 SDK, Ctypes, CLI & odoc and run full test + safety gates
+        shell: bash
+        run: |
+          if [ "${{ matrix.os_name }}" = "macos" ]; then
+            export OCAML_ORM_DYLIB_TEST_PATH="$PWD/build/lib/libocaml_orm_c.dylib"
+          elif [ "${{ matrix.os_name }}" = "windows" ]; then
+            if command -v cygpath >/dev/null 2>&1; then
+              export OCAML_ORM_DYLIB_TEST_PATH="$(cygpath -m "$PWD/build/bin/libocaml_orm_c.dll")"
+            else
+              export OCAML_ORM_DYLIB_TEST_PATH="$PWD/build/bin/libocaml_orm_c.dll"
+            fi
+          else
+            export OCAML_ORM_DYLIB_TEST_PATH="$PWD/build/lib/libocaml_orm_c.so"
+          fi
+          opam exec -- dune build @all
+          opam exec -- dune build -p ocaml-orm @install
+          opam exec -- dune build @doc
+          opam exec -- dune runtest --force
+          opam exec -- dune exec tools/check_doc_coverage_cli.exe -- lib lib_ctypes bin tools test
+          opam exec -- dune exec tools/check_no_unsafe_cli.exe -- lib lib_ctypes bin tools test
+
+      - name: Determine release version label
+        id: ver
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            VER="${GITHUB_REF#refs/tags/}"
+          else
+            VER="v0.1.0-${GITHUB_SHA::7}"
+          fi
+          echo "version=${VER}" >> "$GITHUB_OUTPUT"
+
+      - name: Package & smoke-verify OS+arch binary & SDK bundle
+        shell: bash
+        run: |
+          EXTRA_DLL_ARGS=()
+          if [ "${{ matrix.os_name }}" = "windows" ] && [ -n "${{ steps.win_env.outputs.mingw_bin_dir }}" ]; then
+            EXTRA_DLL_ARGS=(--runtime-dll-dir "${{ steps.win_env.outputs.mingw_bin_dir }}")
+          fi
+          python scripts/package_release.py \
+            --mode binary \
+            --version "${{ steps.ver.outputs.version }}" \
+            --os "${{ matrix.os_name }}" \
+            --arch "${{ matrix.arch }}" \
+            --repo-root . \
+            --build-dir build \
+            --out-dir dist \
+            "${EXTRA_DLL_ARGS[@]}"
+
+      - name: Upload OS+arch binary & SDK release artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: pkg-${{ matrix.os_name }}-${{ matrix.arch }}
+          path: |
+            dist/ocaml-orm-*
+          if-no-files-found: error
+
+  opam-package:
+    name: Opam Metadata, Prefix Install & Source Tarball
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout ocaml-orm
+        uses: actions/checkout@v7
+
+      - name: Install native dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential \
+            cmake \
+            libffi-dev \
+            libsqlite3-dev \
+            libssl-dev \
+            ninja-build \
+            pkg-config
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Set up OCaml ${{ env.OCAML_VERSION }}
+        uses: ocaml/setup-ocaml@v3
+        with:
+          ocaml-compiler: ${{ env.OCAML_VERSION }}
+
+      - name: Lint opam package & verify staged prefix installation
+        run: |
+          opam lint ocaml-orm.opam
+          opam install . --deps-only --with-test --with-doc -y
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build -j4
+          opam exec -- dune build -p ocaml-orm @install @doc
+          opam exec -- dune install --prefix="$PWD/_opam_stage" ocaml-orm
+          test -f "$PWD/_opam_stage/lib/ocaml-orm/META"
+          "$PWD/_opam_stage/bin/ocaml-orm" --version
+          rm -rf "$PWD/_opam_stage"
+
+      - name: Build reproducible source release tarball
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            VER="${GITHUB_REF#refs/tags/}"
+          else
+            VER="v0.1.0-${GITHUB_SHA::7}"
+          fi
+          python scripts/package_release.py \
+            --mode source \
+            --version "${VER}" \
+            --repo-root . \
+            --out-dir dist
+
+      - name: Upload source package artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: pkg-source
+          path: |
+            dist/ocaml-orm-*-src.tar.gz*
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release (OS+Arch Binaries & Packages)
+    needs:
+      - pre-commit
+      - c89-matrix
+      - python-matrix
+      - matrix-build-test
+      - opam-package
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download all OS+arch binary, Python & source artifacts
+        uses: actions/download-artifact@v8
+        with:
+          pattern: pkg-*
+          path: release_assets
+          merge-multiple: true
+
+      - name: Verify SHA-256 sidecars and generate unified SHA256SUMS.txt
+        working-directory: release_assets
+        run: |
+          ls -la
+          for sumfile in *.sha256; do
+            sha256sum --check "$sumfile"
+          done
+          cat *.sha256 | sort -k2 > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Create GitHub Release for ${{ github.ref_name }}
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: "ocaml-orm ${{ github.ref_name }}"
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: |
+            release_assets/ocaml-orm-*
+            release_assets/ocaml_orm_tools-*
+            release_assets/SHA256SUMS.txt

@@ -123,7 +123,8 @@ static int test_alloc_pod_and_dialects(void) {
   T_OK(ocaml_orm_test_set_fail_alloc_at(0));
   T_OK(ocaml_orm_test_reset_alloc(&live));
 
-  /* Exercise fault_malloc, fault_realloc, and fault_free branches (countdown > 0, == 0, == 0 after trigger) */
+  /* Exercise fault_malloc, fault_realloc, and fault_free branches (countdown >
+   * 0, == 0, == 0 after trigger) */
   T_OK(ocaml_orm_test_set_fail_alloc_at(1));
   T_ERR(OCAML_ORM_ERROR_MEMORY, ocaml_orm_alloc(8u, &p));
   T_OK(ocaml_orm_alloc(8u, &p)); /* countdown == 0 while hook still installed */
@@ -134,9 +135,11 @@ static int test_alloc_pod_and_dialects(void) {
 
   T_OK(ocaml_orm_test_set_fail_alloc_at(1));
   T_ERR(OCAML_ORM_ERROR_MEMORY, ocaml_orm_realloc(NULL, 8u, &p));
-  T_OK(ocaml_orm_realloc(NULL, 8u, &p)); /* countdown == 0 inside fault_realloc */
+  T_OK(ocaml_orm_realloc(NULL, 8u,
+                         &p)); /* countdown == 0 inside fault_realloc */
   T_OK(ocaml_orm_test_set_fail_alloc_at(2));
-  T_OK(ocaml_orm_realloc(p, 16u, &p)); /* countdown 2 -> 1 (!fail, ptr != NULL) */
+  T_OK(ocaml_orm_realloc(p, 16u,
+                         &p)); /* countdown 2 -> 1 (!fail, ptr != NULL) */
   T_OK(ocaml_orm_free_ptr(p));
   T_OK(ocaml_orm_test_reset_alloc(&live));
   T_ASSERT(live == 0);
@@ -249,8 +252,7 @@ static int test_handle_guards(void) {
         ocaml_orm_pool_telemetry(&closed_pool, NULL));
 
   T_ERR(OCAML_ORM_ERROR_INVALID_HANDLE, ocaml_orm_stmt_finalize(NULL));
-  T_ERR(OCAML_ORM_ERROR_CLOSED_HANDLE,
-        ocaml_orm_stmt_step(&closed_stmt, &b));
+  T_ERR(OCAML_ORM_ERROR_CLOSED_HANDLE, ocaml_orm_stmt_step(&closed_stmt, &b));
 
   T_OK(ocaml_orm_schema_free(NULL));
   T_OK(ocaml_orm_row_buf_free(NULL));
@@ -259,20 +261,17 @@ static int test_handle_guards(void) {
         ocaml_orm_schema_iter_next(&closed_iter, &rb_dummy, &sz));
 
   T_ERR(OCAML_ORM_ERROR_INVALID_HANDLE, ocaml_orm_rs_free(NULL));
-  T_ERR(OCAML_ORM_ERROR_CLOSED_HANDLE,
-        ocaml_orm_rs_row_count(&closed_rs, &sz));
+  T_ERR(OCAML_ORM_ERROR_CLOSED_HANDLE, ocaml_orm_rs_row_count(&closed_rs, &sz));
 
   T_OK(ocaml_orm_ast_free(NULL));
-  T_ERR(OCAML_ORM_ERROR_CLOSED_HANDLE,
-        ocaml_orm_ast_set_distinct(&closed_ast));
+  T_ERR(OCAML_ORM_ERROR_CLOSED_HANDLE, ocaml_orm_ast_set_distinct(&closed_ast));
 
   T_OK(ocaml_orm_cpy_free(NULL));
   T_ERR(OCAML_ORM_ERROR_CLOSED_HANDLE,
         ocaml_orm_cpy_validate_88(&closed_cpy, "{}"));
 
   T_OK(ocaml_orm_mig_free(NULL));
-  T_ERR(OCAML_ORM_ERROR_CLOSED_HANDLE,
-        ocaml_orm_mig_down(&closed_mig, 1u, 0));
+  T_ERR(OCAML_ORM_ERROR_CLOSED_HANDLE, ocaml_orm_mig_down(&closed_mig, 1u, 0));
 
   T_OK(ocaml_orm_shard_free(NULL));
   T_ERR(OCAML_ORM_ERROR_CLOSED_HANDLE,

@@ -15,6 +15,11 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib")
 set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib")
+foreach(_cfg DEBUG RELEASE RELWITHDEBINFO MINSIZEREL)
+  set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_${_cfg} "${CMAKE_BINARY_DIR}/bin")
+  set(CMAKE_LIBRARY_OUTPUT_DIRECTORY_${_cfg} "${CMAKE_BINARY_DIR}/lib")
+  set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY_${_cfg} "${CMAKE_BINARY_DIR}/lib")
+endforeach()
 
 option(OCAML_ORM_BUILD_TESTS "Build C89 unit, ABI, stub, and OOM test suites" ON)
 option(OCAML_ORM_ENABLE_COVERAGE "Enable gcov/llvm-cov instrumentation on ocaml-orm C89 sources" OFF)
@@ -86,7 +91,11 @@ else()
     -Wcast-qual
     -Wshadow
     -Wconversion
+    -Wno-long-long
   )
+  if(CMAKE_C_COMPILER_ID STREQUAL "GNU")
+    list(APPEND OCAML_ORM_C89_FLAGS -Wno-unused-result)
+  endif()
 endif()
 
 set(OCAML_ORM_COV_COMPILE_FLAGS "")
@@ -146,7 +155,7 @@ endif()
 
 # Ensure upstream static archives are emitted into ${CMAKE_BINARY_DIR}/lib so Dune
 # can link against a single -L directory cleanly.
-foreach(_dep_tgt c-orm c_cdd cfs c89stringutils parson)
+foreach(_dep_tgt c-orm c_cdd cfs c89stringutils c_str_span parson sqlite3)
   if(TARGET ${_dep_tgt})
     set_target_properties(${_dep_tgt} PROPERTIES
       ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib"
@@ -198,6 +207,9 @@ if(OCAML_STDLIB_DIR AND EXISTS "${OCAML_STDLIB_DIR}/caml/mlvalues.h"
       -Wcast-qual
       -Wshadow
     )
+    if(CMAKE_C_COMPILER_ID STREQUAL "GNU")
+      target_compile_options(ocaml_orm_c_stubs_check PRIVATE -Wno-unused-result)
+    endif()
   endif()
 endif()
 

@@ -54,7 +54,8 @@ let run_exe exe args =
     | [] -> ""
     | _ -> " " ^ String.concat " " (List.map Filename.quote args)
   in
-  let cmd = Filename.quote exe ^ quoted_args ^ " >/dev/null 2>&1" in
+  let quiet_redir = if Sys.win32 then " >NUL 2>&1" else " >/dev/null 2>&1" in
+  let cmd = Filename.quote exe ^ quoted_args ^ quiet_redir in
   Sys.command cmd
 
 (** Exercises every assertion helper and PRNG path in [Test_runner].
@@ -182,7 +183,8 @@ let test_check_no_unsafe ctx =
   write_text (Filename.concat ign_b "bad.ml") dirty_src;
   write_text (Filename.concat ign_o "bad.ml") dirty_src;
   write_text (Filename.concat ign_h "bad.ml") dirty_src;
-  Unix.symlink "does_not_exist.ml" (Filename.concat sub "dangling.ml");
+  if not Sys.win32 then
+    Unix.symlink "does_not_exist.ml" (Filename.concat sub "dangling.ml");
 
   Test_runner.assert_ok ~pp_err:Fun.id ctx "check_paths default allow_raise"
     (Check_no_unsafe.check_paths [ ok_ml; ok_mli ])
@@ -200,11 +202,12 @@ let test_check_no_unsafe ctx =
   Test_runner.assert_int_eq ctx "run dirty dir" 1
     (Check_no_unsafe.run [ "--allow-raise"; tmp ]);
 
-  Unix.chmod bad_ml 0o000;
-  if Unix.geteuid () <> 0 then
-    Test_runner.assert_int_eq ctx "unreadable file rc" 2
-      (Check_no_unsafe.run [ bad_ml ]);
-  Unix.chmod bad_ml 0o644;
+  if not Sys.win32 then (
+    Unix.chmod bad_ml 0o000;
+    if Unix.geteuid () <> 0 then
+      Test_runner.assert_int_eq ctx "unreadable file rc" 2
+        (Check_no_unsafe.run [ bad_ml ]);
+    Unix.chmod bad_ml 0o644);
   rm_rf tmp
 
 (** Exercises 100% of [Check_coverage] XML, summary, source-instrumentation, and CLI paths.
@@ -252,7 +255,8 @@ let test_check_coverage ctx =
   let rawd = Filename.concat libd "raw" in
   Unix.mkdir libd 0o755;
   Unix.mkdir rawd 0o755;
-  Unix.symlink "missing_target.ml" (Filename.concat libd "dangling.ml");
+  if not Sys.win32 then
+    Unix.symlink "missing_target.ml" (Filename.concat libd "dangling.ml");
   write_text (Filename.concat libd "note.txt") "not ml";
   write_text (Filename.concat libd "skip.pp.ml") "let x = 1\x0a";
 
@@ -298,14 +302,15 @@ let test_check_coverage ctx =
   Test_runner.assert_int_eq ctx "off1+off2+off3+miss" 4
     (List.length gaps_with_sum);
 
-  Unix.chmod m_miss 0o000;
-  if Unix.geteuid () <> 0 then (
-    let gaps_unreadable =
-      Check_coverage.check_all_modules_instrumented ~target_dirs:[ m_miss ] ""
-    in
-    Test_runner.assert_int_eq ctx "unreadable module gap" 1
-      (List.length gaps_unreadable));
-  Unix.chmod m_miss 0o644;
+  if not Sys.win32 then (
+    Unix.chmod m_miss 0o000;
+    if Unix.geteuid () <> 0 then (
+      let gaps_unreadable =
+        Check_coverage.check_all_modules_instrumented ~target_dirs:[ m_miss ] ""
+      in
+      Test_runner.assert_int_eq ctx "unreadable module gap" 1
+        (List.length gaps_unreadable));
+    Unix.chmod m_miss 0o644);
 
   (* CLI run branches *)
   let xml_bad = Filename.concat tmp "bad.xml" in
@@ -537,12 +542,13 @@ let test_update_shields ctx =
          "--check";
        ]);
 
-  Unix.chmod readme 0o444;
-  if Unix.geteuid () <> 0 then
-    Test_runner.assert_int_eq ctx "shields readonly write fail" 2
-      (Update_shields.run
-         [ "--readme"; readme; "--coverage-xml"; xml_gap ]);
-  Unix.chmod readme 0o644;
+  if not Sys.win32 then (
+    Unix.chmod readme 0o444;
+    if Unix.geteuid () <> 0 then
+      Test_runner.assert_int_eq ctx "shields readonly write fail" 2
+        (Update_shields.run
+           [ "--readme"; readme; "--coverage-xml"; xml_gap ]);
+    Unix.chmod readme 0o644);
 
   rm_rf tmp
 
@@ -763,7 +769,8 @@ let test_check_doc_coverage_and_clis ctx =
   write_text (Filename.concat empty_sub "readme.txt") "not ocaml";
   write_text (Filename.concat empty_sub "skip.pp.ml") "bad";
   write_text (Filename.concat empty_sub "skip.pp.mli") "bad";
-  Unix.symlink "missing.ml" (Filename.concat empty_sub "dangling.ml");
+  if not Sys.win32 then
+    Unix.symlink "missing.ml" (Filename.concat empty_sub "dangling.ml");
 
   Test_runner.assert_ok ~pp_err:Fun.id ctx "empty dir 100%"
     (Check_doc_coverage.compute_stats [ tmp ])
@@ -788,11 +795,12 @@ let test_check_doc_coverage_and_clis ctx =
   Test_runner.assert_int_eq ctx "doc run fail rc=1" 1
     (Check_doc_coverage.run [ cap_ml ]);
 
-  Unix.chmod cap_ml 0o000;
-  if Unix.geteuid () <> 0 then
-    Test_runner.assert_int_eq ctx "doc run unreadable rc=2" 2
-      (Check_doc_coverage.run [ cap_ml ]);
-  Unix.chmod cap_ml 0o644;
+  if not Sys.win32 then (
+    Unix.chmod cap_ml 0o000;
+    if Unix.geteuid () <> 0 then
+      Test_runner.assert_int_eq ctx "doc run unreadable rc=2" 2
+        (Check_doc_coverage.run [ cap_ml ]);
+    Unix.chmod cap_ml 0o644);
 
   (* Exercise all 4 CLI executables with BOTH 0 arguments and >= 1 arguments *)
   let clean_dir = Filename.concat tmp "clean_cli" in

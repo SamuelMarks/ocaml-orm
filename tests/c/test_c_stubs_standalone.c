@@ -1,9 +1,10 @@
 /**
  * @file test_c_stubs_standalone.c
  * @module ocaml_orm_c_tests
- * @brief Standalone ISO C89 unit tests exercising `src/generated/ocaml_orm_c_stubs.c`
- * custom-block boxing/finalizers/comparators, layout introspectors, POD
- * converters, native stubs, and `>5`-arg bytecode trampolines.
+ * @brief Standalone ISO C89 unit tests exercising
+ * `src/generated/ocaml_orm_c_stubs.c` custom-block
+ * boxing/finalizers/comparators, layout introspectors, POD converters, native
+ * stubs, and `>5`-arg bytecode trampolines.
  */
 
 /* clang-format off */
@@ -67,7 +68,8 @@ int main(void) {
   if (Long_val(cdd_ocaml_sizeof_ocaml_orm_decimal_pod(Val_unit)) < 28L) {
     return 1;
   }
-  if (Long_val(cdd_ocaml_offsetof_ocaml_orm_decimal_pod_limbs(Val_unit)) != 0L) {
+  if (Long_val(cdd_ocaml_offsetof_ocaml_orm_decimal_pod_limbs(Val_unit)) !=
+      0L) {
     return 1;
   }
   if (Long_val(cdd_ocaml_sizeof_ocaml_orm_pool_stats(Val_unit)) < 28L) {
@@ -136,7 +138,8 @@ int main(void) {
     return 1;
   }
 
-  /* Test >5-argument bytecode trampoline `cdd_ocaml_nat_ocaml_orm_schema_add_col_byte` */
+  /* Test >5-argument bytecode trampoline
+   * `cdd_ocaml_nat_ocaml_orm_schema_add_col_byte` */
   v_schema_res = cdd_ocaml_nat_ocaml_orm_schema_new((value) "users");
   v_schema = Field(v_schema_res, 0u);
   bc_args[0] = v_schema;

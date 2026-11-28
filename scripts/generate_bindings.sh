@@ -11,12 +11,21 @@ REPO_ROOT="$(CDPATH= cd -- "${SCRIPT_DIR}/.." && pwd)"
 
 if [ -n "${OCAML_ORM_CDD_C_BIN:-}" ] && [ -x "${OCAML_ORM_CDD_C_BIN}" ]; then
   CDD_C_BIN="${OCAML_ORM_CDD_C_BIN}"
+elif [ -x "${REPO_ROOT}/build/bin/cdd-c" ]; then
+  CDD_C_BIN="${REPO_ROOT}/build/bin/cdd-c"
 elif [ -x "${REPO_ROOT}/../cdd-c/bin/cdd-c" ]; then
   CDD_C_BIN="${REPO_ROOT}/../cdd-c/bin/cdd-c"
+elif [ -x "${REPO_ROOT}/../cdd-c/build/bin/cdd-c" ]; then
+  CDD_C_BIN="${REPO_ROOT}/../cdd-c/build/bin/cdd-c"
+elif [ -x "${REPO_ROOT}/build/_deps/cdd_c-build/bin/cdd-c" ]; then
+  CDD_C_BIN="${REPO_ROOT}/build/_deps/cdd_c-build/bin/cdd-c"
 elif command -v cdd-c >/dev/null 2>&1; then
   CDD_C_BIN="$(command -v cdd-c)"
+elif [ -f "${REPO_ROOT}/build/CMakeCache.txt" ] && command -v cmake >/dev/null 2>&1; then
+  cmake --build "${REPO_ROOT}/build" --target cdd-c >/dev/null
+  CDD_C_BIN="${REPO_ROOT}/build/bin/cdd-c"
 else
-  echo "error: cdd-c binary not found (set OCAML_ORM_CDD_C_BIN or build ../cdd-c/bin/cdd-c)" >&2
+  echo "error: cdd-c binary not found (set OCAML_ORM_CDD_C_BIN or run make build-c)" >&2
   exit 1
 fi
 
@@ -62,8 +71,10 @@ mkdir -p "${RAW_OUT}" "${CTYPES_OUT}" \
 # Stage IR JSON
 cp "${RAW_OUT}/ir_dump.json" "${STAGE_DIR}/ffi/ocaml_orm_ffi.json"
 
-# Stage C89 stubs, rewriting directory basename include to ocaml_orm_ffi.h
-sed 's|#include "include"|#include "ocaml_orm_ffi.h"|g' \
+# Stage C89 stubs, adding @module tag and rewriting directory basename include to ocaml_orm_ffi.h
+sed -e 's| \* @file ocaml_orm_c_native_stubs.c| * @file ocaml_orm_c_native_stubs.c\
+ * @module ocaml_orm_c_stubs|' \
+    -e 's|#include "include"|#include "ocaml_orm_ffi.h"|g' \
   "${RAW_OUT}/ocaml_orm_c_native_stubs.c" \
   > "${STAGE_DIR}/src/generated/ocaml_orm_c_stubs.c"
 

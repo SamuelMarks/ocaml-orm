@@ -13,8 +13,18 @@ let test_ctypes_loader_and_enums ctx =
   (* Exercise `_open_lib` with empty env, non-existent candidate, and valid dylib path. *)
   let dylib_path =
     match Sys.getenv_opt "OCAML_ORM_DYLIB_TEST_PATH" with
-    | Some p -> p
-    | None -> "../../../build/lib/libocaml_orm_c.dylib"
+    | Some p when String.length p > 0 -> p
+    | _ ->
+        let candidates =
+          [
+            "../../../build/lib/libocaml_orm_c.dylib";
+            "../../../build/lib/libocaml_orm_c.so";
+            "../../../build/bin/libocaml_orm_c.dll";
+            "../../../build/bin/ocaml_orm_c.dll";
+          ]
+        in
+        Option.value ~default:"../../../build/lib/libocaml_orm_c.dylib"
+          (List.find_opt Sys.file_exists candidates)
   in
   Unix.putenv "OCAML_ORM_C_LIB_PATH" "";
   Unix.putenv "OCAML_ORM_LIB_PATH" "";

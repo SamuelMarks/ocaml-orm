@@ -1,0 +1,981 @@
+"""Exhaustive 100%-coverage unit tests for all modules in ``scripts/``."""
+
+from __future__ import annotations
+
+import json
+import runpy
+import stat
+import subprocess
+import sys
+import tarfile
+import zipfile
+from pathlib import Path
+from typing import Any
+
+import clang.cindex
+import pytest
+
+from scripts import (
+    check_enum_returns_clang,
+    check_python_docs,
+    generate_undercovered,
+    libclang_loader,
+    package_release,
+)
+
+
+def test_scripts_package_exports() -> None:
+    """Verify ``scripts.__init__`` exports all five tool modules.
+
+    @return ``None``.
+    """
+    import scripts
+
+    assert "package_release" in scripts.__all__
+    assert len(scripts.__all__) == 5
+
+
+def test_libclang_loader_all_branches(tmp_path: Path) -> None:
+    """Exercise every branch of ``libclang_loader`` candidate discovery and fallback configuration.
+
+    @param tmp_path Pytest temporary directory fixture.
+    @return ``None``.
+    """
+    fake_pkg = tmp_path / "clang_pkg"
+    native_dir = fake_pkg / "native"
+    native_dir.mkdir(parents=True)
+    wheel_so = native_dir / "libclang.so"
+    wheel_so.write_bytes(b"so")
+    cpp_so = tmp_path / "libclang-cpp.so"
+    cpp_so.write_bytes(b"cpp")
+    alt_so = tmp_path / "libclang-19.so"
+    alt_so.write_bytes(b"alt")
+
+    cands = libclang_loader.candidate_libclang_files(
+        search_patterns=[
+            str(native_dir / "libclang*.*"),
+            str(tmp_path / "libclang*.so"),
+        ],
+        clang_module_file=str(fake_pkg / "__init__.py"),
+    )
+    assert str(wheel_so) in cands
+    assert str(alt_so) in cands
+    assert cands.count(str(wheel_so)) == 1
+
+    cands_no_mod = libclang_loader.candidate_libclang_files(
+        search_patterns=[str(alt_so)],
+        clang_module_file="",
+    )
+    assert cands_no_mod == [str(alt_so)]
+
+    recorded_paths: list[str] = []
+    recorded_files: list[str] = []
+    recorded_compat: list[bool] = []
+
+    assert libclang_loader.configure_libclang(
+        libclang_path=str(native_dir),
+        set_path_fn=recorded_paths.append,
+    )
+    assert recorded_paths == [str(native_dir)]
+
+    assert libclang_loader.configure_libclang(
+        libclang_path=str(wheel_so),
+        set_file_fn=recorded_files.append,
+    )
+    assert recorded_files == [str(wheel_so)]
+
+    assert libclang_loader.configure_libclang(probe_fn=lambda: "ok")
+
+    # Fail default probe, succeed on first candidate without compat override
+    calls = {"n": 0}
+
+    def probe_second_ok() -> str:
+        """Fail initial probe then succeed once candidate file is set.
+
+        @return Dummy library token.
+        """
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise OSError("not loaded")
+        return "loaded"
+
+    assert libclang_loader.configure_libclang(
+        search_patterns=[str(cpp_so), str(alt_so)],
+        probe_fn=probe_second_ok,
+        set_file_fn=recorded_files.append,
+        set_compat_fn=recorded_compat.append,
+    )
+
+    # Fail strict pass, succeed only when set_compatibility_check(False) runs
+    compat_state = {"relaxed": False}
+
+    def probe_needs_compat() -> str:
+        """Succeed only after compatibility check has been disabled.
+
+        @return Dummy library token.
+        """
+        if not compat_state["relaxed"]:
+            raise OSError("compat mismatch")
+        return "loaded"
+
+    def mark_compat(flag: bool) -> None:
+        """Record compatibility flag transition.
+
+        @param flag Compatibility flag value.
+        @return ``None``.
+        """
+        compat_state["relaxed"] = not flag
+
+    assert libclang_loader.configure_libclang(
+        search_patterns=[str(alt_so)],
+        probe_fn=probe_needs_compat,
+        set_file_fn=recorded_files.append,
+        set_compat_fn=mark_compat,
+    )
+
+    # Fail every candidate across both passes -> returns False
+    def always_fail() -> str:
+        """Unconditionally raise ``OSError`` to simulate missing libclang.
+
+        @return Never returns.
+        """
+        raise OSError("missing")
+
+    orig_file = getattr(clang, "__file__", None)
+    try:
+        clang.__file__ = str(tmp_path / "no_wheel" / "__init__.py")
+        assert not libclang_loader.configure_libclang(
+            search_patterns=[str(tmp_path / "nonexistent*.so")],
+            probe_fn=always_fail,
+            set_file_fn=recorded_files.append,
+            set_compat_fn=recorded_compat.append,
+        )
+    finally:
+        clang.__file__ = orig_file
+
+
+def test_check_python_docs_all_branches(tmp_path: Path) -> None:
+    """Exercise every AST, docstring, annotation, suppression, and CLI path in ``check_python_docs``.
+
+    @param tmp_path Pytest temporary directory fixture.
+    @return ``None``.
+    """
+    compliant_src = (
+        '"""Compliant module."""\n\n'
+        "class Box:\n"
+        '    """Container class."""\n\n'
+        "    def __init__(self, x: int, /, y: str, *rest: int, z: bool = True, **kw: str) -> None:\n"
+        '        """Initialize Box.\n\n'
+        "        Args:\n"
+        "            x (int): Positional only.\n"
+        "            y: Standard arg.\n"
+        "            *rest: Varargs.\n"
+        "            z: Keyword only.\n"
+        "            **kw: Keyword dict.\n"
+        '        """\n'
+        "        self.x = x\n\n"
+        "    async def fetch(self, key: str) -> str:\n"
+        '        """Fetch value.\n\n'
+        "        @param key Lookup key.\n"
+        "        @return Stored value.\n"
+        '        """\n'
+        "        def inner(v: str) -> str:\n"
+        '            """Inner helper.\n'
+        "            @param v Value.\n"
+        "            @return Echoed value.\n"
+        '            """\n'
+        "            return v\n"
+        "        return inner(key)\n"
+    )
+    ok_py = tmp_path / "ok.py"
+    ok_py.write_text(compliant_src, encoding="utf-8")
+    sub_dir = tmp_path / "pkg"
+    sub_dir.mkdir()
+    (sub_dir / "mod.py").write_text('"""Submodule."""\n', encoding="utf-8")
+    (sub_dir / "note.txt").write_text("ignored", encoding="utf-8")
+    hidden = tmp_path / ".hidden"
+    hidden.mkdir()
+    (hidden / "bad.py").write_text("x = 1\n", encoding="utf-8")
+
+    files = check_python_docs.collect_python_files(
+        [str(ok_py), str(tmp_path), str(tmp_path / "missing.txt")]
+    )
+    assert str(ok_py) in files
+    assert check_python_docs.run([str(tmp_path)]) == 0
+    assert check_python_docs.run([str(tmp_path / "does_not_exist")]) == 2
+
+    # Violations: suppressions, missing module/class/fn docs, missing param/return tags, missing annotations
+    p_nocov = "pragma: " + "no cover"
+    p_ign = "type: " + "ignore"
+    p_noqa = "no" + "qa"
+    bad_src = (
+        f"# {p_nocov}\n"
+        f"x = 1  # {p_ign} {p_noqa}\n"
+        "class Undoc:\n"
+        "    def m(self, a):\n"
+        "        return a\n"
+        "def partial_doc(b: int) -> int:\n"
+        '    """Doc without param or return tags.\n\n'
+        "    ReturnsNothing:\n"
+        "    Args:\n"
+        '    """\n'
+        "    return b\n"
+    )
+    bad_py = tmp_path / "bad.py"
+    bad_py.write_text(bad_src, encoding="utf-8")
+    assert check_python_docs.run([str(bad_py)]) == 1
+
+    # Audit our own real repository Python files!
+    repo_root = Path(__file__).resolve().parent.parent.parent
+    assert (
+        check_python_docs.run(
+            [str(repo_root / "scripts"), str(repo_root / "tests" / "python")]
+        )
+        == 0
+    )
+
+
+def test_check_enum_returns_clang_all_branches(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Exercise every helper, libclang AST branch, CompilationDatabase path, and CLI flag in ``check_enum_returns_clang``.
+
+    @param tmp_path Pytest temporary directory fixture.
+    @param monkeypatch Pytest monkeypatch fixture.
+    @return ``None``.
+    """
+    assert not check_enum_returns_clang.is_test_function("")
+    assert check_enum_returns_clang.is_test_function("main")
+    assert check_enum_returns_clang.is_test_function("test_alpha")
+    assert check_enum_returns_clang.is_test_function("TEST_CASE")
+    assert not check_enum_returns_clang.is_test_function("connect_db")
+
+    assert not check_enum_returns_clang.is_math_function("")
+    assert check_enum_returns_clang.is_math_function("compare_keys")
+    assert check_enum_returns_clang.is_math_function("dec_add_u32")
+    assert not check_enum_returns_clang.is_math_function("open_handle")
+
+    assert not check_enum_returns_clang.is_foreign_abi_callback("")
+    assert check_enum_returns_clang.is_foreign_abi_callback("sqlite3_open")
+    assert not check_enum_returns_clang.is_foreign_abi_callback("ocaml_orm_open")
+
+    assert check_enum_returns_clang.should_exclude("build/foo.c", [], True)
+    assert check_enum_returns_clang.should_exclude("src/gen.c", ["*gen.c"], False)
+    assert check_enum_returns_clang.should_exclude("src/test_x.c", [], True)
+    assert check_enum_returns_clang.should_exclude("tests/x.c", [], True)
+    assert not check_enum_returns_clang.should_exclude("src/ok.c", [], True)
+
+    inc_dir = tmp_path / "inc_dep"
+    inc_dir.mkdir()
+    enriched_linux = check_enum_returns_clang.enrich_compile_args(
+        ["-x", "c"], platform_name="linux", dep_dirs=[str(inc_dir)]
+    )
+    assert f"-I{inc_dir}" in enriched_linux
+    enriched_darwin = check_enum_returns_clang.enrich_compile_args(
+        ["-x", "c"], platform_name="darwin", dep_dirs=[]
+    )
+    assert "-x" in enriched_darwin
+
+    def fail_xcrun(*_a: Any, **_kw: Any) -> str:
+        """Simulate missing ``xcrun`` binary on macOS.
+
+        @param _a Ignored positional args.
+        @param _kw Ignored keyword args.
+        @return Never returns.
+        """
+        raise OSError("no xcrun")
+
+    monkeypatch.setattr(subprocess, "check_output", fail_xcrun)
+    assert "-x" in check_enum_returns_clang.enrich_compile_args(
+        ["-x", "c"], platform_name="darwin", dep_dirs=[]
+    )
+    monkeypatch.setattr(subprocess, "check_output", lambda *_a, **_kw: "")
+    assert "-isysroot" not in check_enum_returns_clang.enrich_compile_args(
+        ["-x", "c"], platform_name="darwin", dep_dirs=[]
+    )
+    monkeypatch.undo()
+    assert check_enum_returns_clang.gather_files([str(tmp_path / "missing_dir")]) == []
+
+    # Fake CompilationDatabase testing both .c and .h (including fallback probe & empty cmds)
+    probe_dir = tmp_path / "work"
+    (probe_dir / "src" / "c").mkdir(parents=True)
+    probe_c = probe_dir / "src" / "c" / "ocaml_orm_alloc.c"
+    probe_c.write_text("typedef enum e { E_OK = 0 } e_t;\n", encoding="utf-8")
+    sample_h = probe_dir / "sample.h"
+    sample_h.write_text("typedef enum e { E_OK = 0 } e_t;\n", encoding="utf-8")
+
+    class FakeCmd:
+        """Minimal stand-in for a libclang ``CompileCommand`` entry."""
+
+        def __init__(self, filename: str, arguments: list[str]) -> None:
+            """Store fake command metadata.
+
+            @param filename Source file path.
+            @param arguments Full argv list.
+            @return ``None``.
+            """
+            self.filename = filename
+            self.arguments = arguments
+
+    class FakeCompDb:
+        """Minimal stand-in for ``clang.cindex.CompilationDatabase``."""
+
+        def __init__(self, mapping: dict[str, list[FakeCmd]]) -> None:
+            """Initialize command lookup table.
+
+            @param mapping Dict keyed by absolute file path.
+            @return ``None``.
+            """
+            self.mapping = mapping
+
+        def getCompileCommands(self, path: str) -> list[FakeCmd]:
+            """Look up compile commands for ``path``.
+
+            @param path Absolute path queried.
+            @return Matching ``FakeCmd`` list.
+            """
+            return self.mapping.get(path, [])
+
+    monkeypatch.chdir(probe_dir)
+    fake_db = FakeCompDb(
+        {
+            str(probe_c.resolve()): [
+                FakeCmd(
+                    str(probe_c),
+                    [
+                        "cc",
+                        "-I",
+                        "include",
+                        "-DTEST=1",
+                        "-std=c90",
+                        "-Wall",
+                        "-c",
+                        str(probe_c),
+                        "-o",
+                        "alloc.o",
+                    ],
+                )
+            ]
+        }
+    )
+    c_args = check_enum_returns_clang.extract_compdb_args(str(probe_c), fake_db)
+    assert c_args is not None
+    assert "-Wall" in c_args
+    assert "-o" not in c_args
+    h_args = check_enum_returns_clang.extract_compdb_args(str(sample_h), fake_db)
+    assert h_args is not None
+    assert "-I" in h_args
+    assert "-Wall" not in h_args
+    empty_db = FakeCompDb({})
+    assert check_enum_returns_clang.extract_compdb_args("other.c", empty_db) is None
+    assert check_enum_returns_clang.extract_compdb_args(str(sample_h), empty_db) is None
+    probe_c.unlink()
+    assert check_enum_returns_clang.extract_compdb_args(str(sample_h), fake_db) is None
+    probe_c.write_text("typedef enum e { E_OK = 0 } e_t;\n", encoding="utf-8")
+
+    # Real libclang AST parsing covering compliant & non-compliant C constructs
+    libclang_loader.configure_libclang()
+    hdr = probe_dir / "shared.h"
+    hdr.write_text("int header_ignored_in_c(void);\n", encoding="utf-8")
+    good_c = probe_dir / "good.c"
+    good_c.write_text(
+        '#include "shared.h"\n'
+        "typedef enum status { ST_OK = 0 } status_t;\n"
+        "int sqlite3_external(void);\n"
+        "typedef int (*sqlite3_cb_t)(void);\n"
+        "typedef status_t (*ok_cb_t)(int);\n"
+        "typedef int (*cmp_cb_t)(int, int);\n"
+        "typedef int (*test_cb_t)(void);\n"
+        "typedef int *int_ptr_t;\n"
+        "typedef int plain_int_t;\n"
+        "int em_fn(void) { /* EM_JS */ return 0; }\n"
+        "int add_nums(int a, int b) { return a + b; }\n"
+        "int test_helper(void) { return 0; }\n"
+        "status_t do_work(void) { return ST_OK; }\n",
+        encoding="utf-8",
+    )
+    bad_c = probe_dir / "bad.c"
+    bad_c.write_text(
+        "int bad_fn(void) { return 1; }\n"
+        "typedef void (*bad_fp_t)(void);\n"
+        "struct s { int (*bad_field_fp)(void); };\n",
+        encoding="utf-8",
+    )
+
+    assert check_enum_returns_clang.run([str(good_c), "--", "-I."]) == 0
+    assert (
+        check_enum_returns_clang.run(
+            [
+                str(probe_dir),
+                "--exclude-files",
+                "bad.c",
+                "--exclude-files",
+                "shared.h",
+                "--",
+                "-I.",
+            ]
+        )
+        == 0
+    )
+    assert check_enum_returns_clang.run([str(bad_c)]) == 1
+    assert (
+        check_enum_returns_clang.run(
+            [
+                str(bad_c),
+                "--markdown-checklist",
+                "--no-default-exceptions",
+                "--no-default-symbol-exceptions",
+            ]
+        )
+        == 1
+    )
+    assert (
+        check_enum_returns_clang.run(
+            [str(good_c), "-p", str(probe_dir / "no_compdb_dir")]
+        )
+        == 1
+    )
+
+    # TranslationUnitLoadError handling in check_file
+    missing_c = str(probe_dir / "missing_tu.c")
+    assert (
+        check_enum_returns_clang.check_file(missing_c, ["-x", "c"], print_errors=True)
+        == 1
+    )
+    assert (
+        check_enum_returns_clang.check_file(missing_c, ["-x", "c"], print_errors=False)
+        == 1
+    )
+
+    # Built-in cursor without location.file branch via minimal synthetic TU walk
+    class DummyLoc:
+        """Cursor location with ``file = None``."""
+
+        file = None
+
+    class DummyCursor:
+        """Synthetic root cursor yielding one file-less child."""
+
+        location = DummyLoc()
+
+        def walk_preorder(self) -> list[Any]:
+            """Yield ``self`` once.
+
+            @return Single-element list.
+            """
+            return [self]
+
+    class DummyTU:
+        """Synthetic translation unit wrapper."""
+
+        cursor = DummyCursor()
+
+    class DummyIndex:
+        """Synthetic libclang Index returning ``DummyTU``."""
+
+        def parse(self, *_a: Any, **_kw: Any) -> DummyTU:
+            """Return synthetic translation unit.
+
+            @param _a Ignored positional args.
+            @param _kw Ignored keyword args.
+            @return ``DummyTU`` instance.
+            """
+            return DummyTU()
+
+    monkeypatch.setattr(clang.cindex.Index, "create", staticmethod(DummyIndex))
+    assert (
+        check_enum_returns_clang.check_file(str(good_c), ["-x", "c"], comp_db=fake_db)
+        == 0
+    )
+
+
+def test_generate_undercovered_all_branches(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Exercise every doc-audit, gcovr-coverage, report-writer, and CLI branch in ``generate_undercovered``.
+
+    @param tmp_path Pytest temporary directory fixture.
+    @param monkeypatch Pytest monkeypatch fixture.
+    @return ``None``.
+    """
+    c_dir = tmp_path / "csrc"
+    c_dir.mkdir()
+    extra_inc = tmp_path / "extra_inc"
+    extra_inc.mkdir()
+    (extra_inc / "ext.h").write_text(
+        "/** @file ext.h\n * @module ext\n */\nint ext_ignore(void);\n",
+        encoding="utf-8",
+    )
+
+    (c_dir / "readme.txt").write_text("ignore\n", encoding="utf-8")
+    clean_h = c_dir / "clean.h"
+    clean_h.write_text(
+        "/**\n * @file clean.h\n * @module clean_mod\n * @brief Clean header.\n */\n"
+        '#include "ext.h"\n'
+        "/** @brief Item record. */\n"
+        "struct item {\n"
+        "  /** @brief Nested tag. */\n"
+        "  struct nested_tag { /** @brief Inner. */ int k; } sub; /**< @brief Sub field. */\n"
+        "  /** @brief Value field. */\n"
+        "  int val;\n"
+        "};\n"
+        "/**\n * @brief Reset item.\n * @param[out] p Target pointer.\n */\n"
+        "void item_reset(struct item *p);\n"
+        "/**\n * @brief Read item.\n * @param[in] p Source pointer.\n * @return Stored value.\n */\n"
+        "int item_get(const struct item *p);\n",
+        encoding="utf-8",
+    )
+    clean_c = c_dir / "clean.c"
+    clean_c.write_text(
+        "/**\n * @file clean.c\n * @module clean_mod\n * @brief Clean impl.\n */\n"
+        '#include "clean.h"\n'
+        "int forward_decl_only(int x);\n"
+        "/**\n * @brief Read item.\n * @param[in] p Source pointer.\n * @return Stored value.\n */\n"
+        "int item_get(const struct item *p) { enum { _guard = 0 }; return p->val + _guard; }\n",
+        encoding="utf-8",
+    )
+
+    files = generate_undercovered.collect_c_files(
+        [str(clean_h), str(c_dir), str(tmp_path / "nope")]
+    )
+    assert len(files) >= 2
+
+    args_linux = generate_undercovered.build_clang_doc_args(
+        ocaml_inc="/tmp", extra_inc_dirs=[str(extra_inc)], platform_name="linux"
+    )
+    assert f"-I{extra_inc}" in args_linux
+
+    def fail_cmd(*_a: Any, **_kw: Any) -> str:
+        """Simulate missing external tool (`xcrun` / `ocamlc`).
+
+        @param _a Ignored positional args.
+        @param _kw Ignored keyword args.
+        @return Never returns.
+        """
+        raise OSError("missing tool")
+
+    monkeypatch.setattr(subprocess, "check_output", fail_cmd)
+    assert (
+        generate_undercovered.detect_ocaml_inc("/fallback/ocaml") == "/fallback/ocaml"
+    )
+    assert "-x" in generate_undercovered.build_clang_doc_args(
+        ocaml_inc="/tmp", extra_inc_dirs=[], platform_name="darwin"
+    )
+    monkeypatch.undo()
+    assert len(generate_undercovered.detect_ocaml_inc()) > 0
+
+    _, clean_missing = generate_undercovered.check_c_docs(
+        [str(c_dir)], ocaml_inc="/tmp", extra_inc_dirs=[str(extra_inc)]
+    )
+    assert clean_missing == []
+
+    # Dirty C file missing @file, @module, struct doc, field doc, fn doc, @return, and @param
+    dirty_c = tmp_path / "dirty.c"
+    dirty_c.write_text(
+        "struct bad_s { int f; };\n"
+        "int undoc_fn(int a) { return a; }\n"
+        "/** @brief Missing param and return. */\n"
+        "int half_doc_fn(int a, int) { return a; }\n",
+        encoding="utf-8",
+    )
+    _, dirty_missing = generate_undercovered.check_c_docs(
+        [str(dirty_c)], ocaml_inc="/tmp", extra_inc_dirs=[]
+    )
+    assert len(dirty_missing) >= 7
+
+    # Coverage checks (missing dir, 100% pass with None branch, <100% gap)
+    _, missing_dir_gaps = generate_undercovered.check_c_coverage(
+        str(tmp_path / "no_cov_dir")
+    )
+    assert len(missing_dir_gaps) == 1
+
+    cov_dir = tmp_path / "cov_build"
+    cov_dir.mkdir()
+    monkeypatch.setattr(
+        subprocess,
+        "check_output",
+        lambda *_a, **_kw: json.dumps(
+            {
+                "line_total": 50,
+                "line_percent": 100.0,
+                "branch_percent": None,
+                "function_percent": 100.0,
+            }
+        ),
+    )
+    total_ln, ok_gaps = generate_undercovered.check_c_coverage(str(cov_dir))
+    assert total_ln == 50
+    assert ok_gaps == []
+
+    report_ok = tmp_path / "OK_REPORT.md"
+    assert (
+        generate_undercovered.run(
+            [
+                "--doc",
+                "--coverage",
+                "--build-dir",
+                str(cov_dir),
+                "--report",
+                str(report_ok),
+                "--roots",
+                str(c_dir),
+            ]
+        )
+        == 0
+    )
+    assert "100.0% C89 Documentation Coverage" in report_ok.read_text(encoding="utf-8")
+
+    # Coverage only (not ns.doc and ns.coverage) with <100% percentage
+    monkeypatch.setattr(
+        subprocess,
+        "check_output",
+        lambda *_a, **_kw: json.dumps(
+            {
+                "line_total": 50,
+                "line_percent": 90.0,
+                "branch_percent": 80.0,
+                "function_percent": 100.0,
+            }
+        ),
+    )
+    report_bad = tmp_path / "BAD_REPORT.md"
+    assert (
+        generate_undercovered.run(
+            [
+                "--coverage",
+                "--build-dir",
+                str(cov_dir),
+                "--report",
+                str(report_bad),
+                "--roots",
+                str(dirty_c),
+            ]
+        )
+        == 1
+    )
+    generate_undercovered.write_report(str(report_bad), dirty_missing, ["gap"])
+    assert "- [ ]" in report_bad.read_text(encoding="utf-8")
+
+
+def test_package_release_all_branches(tmp_path: Path) -> None:
+    """Exercise binary tar.gz/zip bundling, source tar.gz bundling, SHA-256 sidecars, and failure paths.
+
+    @param tmp_path Pytest temporary directory fixture.
+    @return ``None``.
+    """
+    repo = tmp_path / "repo"
+    (repo / "include").mkdir(parents=True)
+    (repo / "include" / "ocaml_orm_ffi.h").write_text("/* hdr */\n", encoding="utf-8")
+    (repo / "README.md").write_text("# ocaml-orm\n", encoding="utf-8")
+    (repo / "LICENSE-MIT").write_text("MIT\n", encoding="utf-8")
+    (repo / "coverage.xml").write_text("<skip/>", encoding="utf-8")
+    (repo / "build_tmp").mkdir()
+    (repo / "build_tmp" / "junk.o").write_bytes(b"0")
+
+    # Missing CLI binary raises FileNotFoundError -> run returns 1
+    out_dir = tmp_path / "dist"
+    assert (
+        package_release.run(
+            [
+                "--mode",
+                "binary",
+                "--version",
+                "v0.1.0",
+                "--repo-root",
+                str(repo),
+                "--out-dir",
+                str(out_dir),
+            ]
+        )
+        == 1
+    )
+
+    # Create working POSIX fake CLI binary + CMake libs + installed OCaml SDK
+    bin_install = repo / "_build" / "install" / "default" / "bin"
+    sdk_install = repo / "_build" / "install" / "default" / "lib" / "ocaml-orm"
+    bin_install.mkdir(parents=True)
+    sdk_install.mkdir(parents=True)
+    (sdk_install / "META").write_text('version = "0.1.0"\n', encoding="utf-8")
+
+    cli_bin = bin_install / "ocaml-orm"
+    cli_bin.write_text(
+        "#!/bin/sh\n"
+        'if [ "$1" = "--version" ]; then echo "ocaml-orm 0.1.0"; exit 0; fi\n'
+        'if [ "$1" = "--help" ]; then echo "Usage: ocaml-orm <cmd>"; exit 0; fi\n'
+        "exit 2\n",
+        encoding="utf-8",
+    )
+    cli_bin.chmod(cli_bin.stat().st_mode | stat.S_IXUSR)
+
+    build_dir = repo / "build"
+    (build_dir / "lib").mkdir(parents=True)
+    (build_dir / "bin").mkdir(parents=True)
+    (build_dir / "lib" / "libocaml_orm_c.a").write_bytes(b"arch")
+    (build_dir / "lib" / "notes.txt").write_text("skip", encoding="utf-8")
+    (build_dir / "bin" / "ocaml_orm_c.dll").write_bytes(b"dll")
+
+    assert (
+        package_release.run(
+            [
+                "--mode",
+                "binary",
+                "--version",
+                "v0.1.0",
+                "--os",
+                "linux",
+                "--arch",
+                "x86_64",
+                "--repo-root",
+                str(repo),
+                "--build-dir",
+                str(build_dir),
+                "--out-dir",
+                str(out_dir),
+            ]
+        )
+        == 0
+    )
+    tar_path = out_dir / "ocaml-orm-v0.1.0-linux-x86_64.tar.gz"
+    assert tar_path.is_file()
+    assert Path(f"{tar_path}.sha256").is_file()
+    with tarfile.open(tar_path, "r:gz") as tf:
+        names = tf.getnames()
+        assert any(n.endswith("bin/ocaml-orm") for n in names)
+        assert any(n.endswith("lib/ocaml/ocaml-orm/META") for n in names)
+
+    # Windows zip bundle (--skip-smoke + --runtime-dll-dir)
+    win_exe = bin_install / "ocaml-orm.exe"
+    win_exe.write_bytes(b"MZ")
+    dll_src_dir = tmp_path / "mingw_bin"
+    dll_src_dir.mkdir()
+    (dll_src_dir / "subdir").mkdir()
+    (dll_src_dir / "libsqlite3-0.dll").write_bytes(b"sqlite_dll")
+    (dll_src_dir / "unrelated.dll").write_bytes(b"ignore_dll")
+    assert (
+        package_release.run(
+            [
+                "--mode",
+                "binary",
+                "--version",
+                "v0.1.0",
+                "--os",
+                "windows",
+                "--arch",
+                "x86_64",
+                "--repo-root",
+                str(repo),
+                "--build-dir",
+                str(build_dir),
+                "--out-dir",
+                str(out_dir),
+                "--runtime-dll-dir",
+                str(dll_src_dir),
+                "--runtime-dll-dir",
+                str(tmp_path / "missing_dll_dir"),
+                "--skip-smoke",
+            ]
+        )
+        == 0
+    )
+    zip_path = out_dir / "ocaml-orm-v0.1.0-windows-x86_64.zip"
+    assert zip_path.is_file()
+    with zipfile.ZipFile(zip_path, "r") as zf:
+        zip_names = zf.namelist()
+        assert any(n.endswith("bin/ocaml_orm_c.dll") for n in zip_names)
+        assert any(n.endswith("bin/libsqlite3-0.dll") for n in zip_names)
+        assert not any(n.endswith("unrelated.dll") for n in zip_names)
+
+    # Python wheel+sdist packaging branches (missing pyproject, empty output failure, and success)
+    assert (
+        package_release.run(
+            [
+                "--mode",
+                "python",
+                "--version",
+                "v0.1.0",
+                "--repo-root",
+                str(repo),
+                "--out-dir",
+                str(out_dir),
+            ]
+        )
+        == 1
+    )
+    (repo / "pyproject.toml").write_text(
+        '[project]\nname = "demo"\nversion = "0.1.0"\n', encoding="utf-8"
+    )
+    noop_py = tmp_path / "noop_py.sh"
+    noop_py.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    noop_py.chmod(0o755)
+    with pytest.raises(RuntimeError):
+        package_release.package_python_distributions(
+            repo, out_dir, python_exe=str(noop_py)
+        )
+
+    (repo / "scripts").mkdir()
+    (repo / "scripts" / "__init__.py").write_text('"""Pkg."""\n', encoding="utf-8")
+    fake_build_py = tmp_path / "fake_build_py.sh"
+    fake_build_py.write_text(
+        "#!/bin/sh\n"
+        'while [ "$#" -gt 0 ]; do\n'
+        '  if [ "$1" = "--outdir" ]; then OUT="$2"; shift 2; else shift; fi\n'
+        "done\n"
+        'echo "whl" > "$OUT/ocaml_orm_tools-0.1.0-py3-none-any.whl"\n'
+        'echo "tgz" > "$OUT/ocaml_orm_tools-0.1.0.tar.gz"\n'
+        'echo "skip" > "$OUT/notes.txt"\n',
+        encoding="utf-8",
+    )
+    fake_build_py.chmod(0o755)
+    orig_exec = sys.executable
+    try:
+        sys.executable = str(fake_build_py)
+        assert (
+            package_release.run(
+                [
+                    "--mode",
+                    "python",
+                    "--version",
+                    "v0.1.0",
+                    "--repo-root",
+                    str(repo),
+                    "--out-dir",
+                    str(out_dir),
+                ]
+            )
+            == 0
+        )
+    finally:
+        sys.executable = orig_exec
+    assert (out_dir / "ocaml_orm_tools-0.1.0-py3-none-any.whl").is_file()
+    assert (out_dir / "ocaml_orm_tools-0.1.0-py3-none-any.whl.sha256").is_file()
+
+    # Source bundle mode (also test missing optional include/ocaml-orm SDK dirs)
+    bare_repo = tmp_path / "bare_repo"
+    bare_repo.mkdir()
+    (bare_repo / "README.md").write_text("# bare\n", encoding="utf-8")
+    (bare_repo / "_build" / "default" / "bin").mkdir(parents=True)
+    bare_bin = bare_repo / "_build" / "default" / "bin" / "main.exe"
+    bare_bin.write_bytes(b"bin")
+    assert (
+        package_release.run(
+            [
+                "--mode",
+                "binary",
+                "--version",
+                "v0.1.0",
+                "--os",
+                "macos",
+                "--arch",
+                "aarch64",
+                "--repo-root",
+                str(bare_repo),
+                "--build-dir",
+                str(bare_repo / "no_build"),
+                "--out-dir",
+                str(out_dir),
+                "--skip-smoke",
+            ]
+        )
+        == 0
+    )
+    assert (
+        package_release.run(
+            [
+                "--mode",
+                "source",
+                "--version",
+                "v0.1.0",
+                "--repo-root",
+                str(repo),
+                "--out-dir",
+                str(out_dir),
+            ]
+        )
+        == 0
+    )
+    assert (out_dir / "ocaml-orm-v0.1.0-src.tar.gz").is_file()
+
+    # Smoke test error branches (--version bad prefix and --help bad banner)
+    bad_ver_bin = tmp_path / "bad_ver"
+    bad_ver_bin.write_text("#!/bin/sh\necho 'wrong'\n", encoding="utf-8")
+    bad_ver_bin.chmod(0o755)
+    with pytest.raises(RuntimeError):
+        package_release.smoke_test_binary(bad_ver_bin)
+
+    bad_help_bin = tmp_path / "bad_help"
+    bad_help_bin.write_text(
+        '#!/bin/sh\nif [ "$1" = "--version" ]; then echo "ocaml-orm 0.1.0"; else echo "bad"; fi\n',
+        encoding="utf-8",
+    )
+    bad_help_bin.chmod(0o755)
+    with pytest.raises(RuntimeError):
+        package_release.smoke_test_binary(bad_help_bin)
+
+
+def test_cli_entrypoints_dunder_main(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Execute ``main()`` and ``__name__ == '__main__'`` across all four CLI scripts.
+
+    @param tmp_path Pytest temporary directory fixture.
+    @param monkeypatch Pytest monkeypatch fixture.
+    @return ``None``.
+    """
+    ok_py = tmp_path / "mini.py"
+    ok_py.write_text('"""Module doc."""\n', encoding="utf-8")
+    ok_c = tmp_path / "mini.h"
+    ok_c.write_text(
+        "/**\n * @file mini.h\n * @module mini\n */\n"
+        "/** @brief Enum. */\n"
+        "typedef enum e { /** @brief Zero. */ E0 = 0 } e_t;\n",
+        encoding="utf-8",
+    )
+    rep_md = tmp_path / "REP.md"
+    dist_dir = tmp_path / "dist_main"
+    src_repo = tmp_path / "src_repo"
+    src_repo.mkdir()
+    (src_repo / "README.md").write_text("# hi\n", encoding="utf-8")
+
+    # Pre-populate sys.path and verify branch when _REPO_ROOT is absent from sys.path
+    repo_root = Path(__file__).resolve().parent.parent.parent
+    script_targets: list[tuple[Path, list[str]]] = [
+        (repo_root / "scripts" / "check_python_docs.py", [str(ok_py)]),
+        (repo_root / "scripts" / "check_enum_returns_clang.py", [str(ok_c)]),
+        (
+            repo_root / "scripts" / "generate_undercovered.py",
+            ["--doc", "--roots", str(ok_c), "--report", str(rep_md)],
+        ),
+        (
+            repo_root / "scripts" / "package_release.py",
+            [
+                "--mode",
+                "source",
+                "--version",
+                "v0.1.0",
+                "--repo-root",
+                str(src_repo),
+                "--out-dir",
+                str(dist_dir),
+            ],
+        ),
+    ]
+
+    for script_path, cli_args in script_targets:
+        cleaned_path = [p for p in sys.path if p != str(repo_root)]
+        monkeypatch.setattr(sys, "path", cleaned_path)
+        monkeypatch.setattr(sys, "argv", [str(script_path), *cli_args])
+        with pytest.raises(SystemExit) as exc_info:
+            runpy.run_path(str(script_path), run_name="__main__")
+        assert exc_info.value.code == 0
+
+        # Also exercise when str(repo_root) IS already in sys.path
+        monkeypatch.setattr(sys, "path", [str(repo_root), *cleaned_path])
+        monkeypatch.setattr(sys, "argv", [str(script_path), *cli_args])
+        with pytest.raises(SystemExit) as exc_info2:
+            runpy.run_path(str(script_path), run_name="__main__")
+        assert exc_info2.value.code == 0
+
+    # Also exercise imported module without __main__ so the False branch of if __name__ == "__main__" is covered
+    for script_path, _ in script_targets:
+        mod_dict = runpy.run_path(str(script_path), run_name="not_main")
+        assert isinstance(mod_dict, dict)

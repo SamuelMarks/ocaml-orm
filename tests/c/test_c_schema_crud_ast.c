@@ -182,7 +182,8 @@ static int test_schema_and_crud(void) {
                                 0, &cidx));
   T_OK(ocaml_orm_schema_seal(post_s));
 
-  /* Rich 14-column user schema covering every scalar type both inline & boxed */
+  /* Rich 14-column user schema covering every scalar type both inline & boxed
+   */
   T_OK(ocaml_orm_schema_new("users", &user_s));
   T_ERR(OCAML_ORM_ERROR_NULL_POINTER,
         ocaml_orm_schema_add_col(NULL, "x", OCAML_ORM_COL_INT32, 0, 0, 0, 0, 0,
@@ -226,7 +227,8 @@ static int test_schema_and_crud(void) {
   T_OK(ocaml_orm_schema_add_col(user_s, "n_dec", OCAML_ORM_COL_DECIMAL, 0, 0, 1,
                                 12, 2, &cidx)); /* 13 */
 
-  T_ERR(OCAML_ORM_ERROR_NULL_POINTER, ocaml_orm_schema_set_version_col(NULL, 3));
+  T_ERR(OCAML_ORM_ERROR_NULL_POINTER,
+        ocaml_orm_schema_set_version_col(NULL, 3));
   T_ERR(OCAML_ORM_ERROR_OUT_OF_RANGE,
         ocaml_orm_schema_set_version_col(user_s, 99));
   T_ERR(OCAML_ORM_ERROR_TYPE_MISMATCH,
@@ -277,8 +279,8 @@ static int test_schema_and_crud(void) {
     T_OK(ocaml_orm_free_ptr(ddl));
   }
   T_ERR(OCAML_ORM_ERROR_INVALID_HANDLE,
-        ocaml_orm_schema_emit_create_table_sql(
-            unsealed_s, OCAML_ORM_DIALECT_SQLITE, &ddl));
+        ocaml_orm_schema_emit_create_table_sql(unsealed_s,
+                                               OCAML_ORM_DIALECT_SQLITE, &ddl));
 
   T_OK(ocaml_orm_schema_create_table(db, prof_s, OCAML_ORM_DIALECT_SQLITE));
   T_OK(ocaml_orm_schema_create_table(db, post_s, OCAML_ORM_DIALECT_SQLITE));
@@ -345,7 +347,8 @@ static int test_schema_and_crud(void) {
   T_ERR(OCAML_ORM_ERROR_TYPE_MISMATCH,
         ocaml_orm_row_buf_get_blob(rb, 0u, 11, &blob_out, &blob_len));
 
-  /* BELONGS_TO (`parent_prof` -> `prof_s`) validates target existence on insert */
+  /* BELONGS_TO (`parent_prof` -> `prof_s`) validates target existence on insert
+   */
   T_ERR(OCAML_ORM_ERROR_VALIDATION, ocaml_orm_schema_insert(db, user_s, rb));
 
   /* Insert profile row first so BELONGS_TO + 1:1 relations resolve cleanly */
@@ -384,7 +387,8 @@ static int test_schema_and_crud(void) {
   T_OK(ocaml_orm_schema_save(db, user_s, rb));
   T_OK(ocaml_orm_schema_upsert(db, user_s, rb));
 
-  /* Optimistic update checks expected_ver = new_ver - 1 (1 -> 2), then stale ver=2 fails */
+  /* Optimistic update checks expected_ver = new_ver - 1 (1 -> 2), then stale
+   * ver=2 fails */
   T_OK(ocaml_orm_row_buf_set_i32(rb, 0u, 3, 2));
   T_OK(ocaml_orm_schema_update_optimistic(db, user_s, rb));
   T_ERR(OCAML_ORM_ERROR_NOT_FOUND,
@@ -437,7 +441,9 @@ static int test_schema_and_crud(void) {
   /* Streaming iterator (default & custom SQL) */
   T_ERR(OCAML_ORM_ERROR_VALIDATION,
         ocaml_orm_schema_iter_open(db, post_s, "", 0u, &iter));
-  T_OK(ocaml_orm_schema_iter_open(db, post_s, "SELECT id, user_id, title FROM posts ORDER BY id", 1u, &iter));
+  T_OK(ocaml_orm_schema_iter_open(
+      db, post_s, "SELECT id, user_id, title FROM posts ORDER BY id", 1u,
+      &iter));
   T_OK(ocaml_orm_schema_iter_next(iter, &found, &fetched));
   T_ASSERT(fetched == 1u);
   T_OK(ocaml_orm_row_buf_free(found));
@@ -523,7 +529,8 @@ static int test_schema_and_crud(void) {
   T_OK(ocaml_orm_schema_free(dec_s));
   T_OK(ocaml_orm_schema_free(str_s));
 
-  /* Exhaustive NULL, unsealed, closed, mismatch, range, auto-inc, and JSON guards */
+  /* Exhaustive NULL, unsealed, closed, mismatch, range, auto-inc, and JSON
+   * guards */
   {
     struct ocaml_orm_db closed_db;
     struct ocaml_orm_iter closed_it;
@@ -614,9 +621,11 @@ static int test_schema_and_crud(void) {
     T_ASSERT(blob_len == 0u);
     T_OK(ocaml_orm_free_ptr(blob_out));
 
-    T_ERR(OCAML_ORM_ERROR_NULL_POINTER, ocaml_orm_row_buf_set_null(NULL, 0u, 0));
+    T_ERR(OCAML_ORM_ERROR_NULL_POINTER,
+          ocaml_orm_row_buf_set_null(NULL, 0u, 0));
     T_ERR(OCAML_ORM_ERROR_OUT_OF_RANGE, ocaml_orm_row_buf_set_null(rb0, 0u, 0));
-    T_ERR(OCAML_ORM_ERROR_OUT_OF_RANGE, ocaml_orm_row_buf_set_null(rb1, 0u, -1));
+    T_ERR(OCAML_ORM_ERROR_OUT_OF_RANGE,
+          ocaml_orm_row_buf_set_null(rb1, 0u, -1));
     T_ERR(OCAML_ORM_ERROR_OUT_OF_RANGE,
           ocaml_orm_row_buf_set_null(rb1, 0u, 99));
 
@@ -792,9 +801,8 @@ static int test_schema_and_crud(void) {
           ocaml_orm_schema_find_for_update_str(db, user_s, NULL, &found));
     T_ERR(OCAML_ORM_ERROR_NULL_POINTER,
           ocaml_orm_schema_find_for_update_str(db, user_s, "a", NULL));
-    T_ERR(OCAML_ORM_ERROR_CLOSED_HANDLE,
-          ocaml_orm_schema_find_for_update_str(&closed_db, user_s, "a",
-                                               &found));
+    T_ERR(OCAML_ORM_ERROR_CLOSED_HANDLE, ocaml_orm_schema_find_for_update_str(
+                                             &closed_db, user_s, "a", &found));
     T_ERR(OCAML_ORM_ERROR_NOT_FOUND,
           ocaml_orm_schema_find_for_update_str(db, user_s, "no_k", &found));
 
@@ -802,7 +810,8 @@ static int test_schema_and_crud(void) {
     {
       ocaml_orm_db_t *mdb = NULL;
       T_OK(ocaml_orm_connect("memory://", &mdb));
-      T_OK(ocaml_orm_schema_create_table(mdb, prof_s, OCAML_ORM_DIALECT_MEMORY));
+      T_OK(
+          ocaml_orm_schema_create_table(mdb, prof_s, OCAML_ORM_DIALECT_MEMORY));
       T_ERR(OCAML_ORM_ERROR_NOT_FOUND,
             ocaml_orm_schema_find_for_update_i32(mdb, prof_s, 1, &found));
       T_ERR(OCAML_ORM_ERROR_NOT_FOUND,
@@ -856,7 +865,8 @@ static int test_schema_and_crud(void) {
       ocaml_orm_row_buf_t *bprb = NULL;
       T_OK(ocaml_orm_row_buf_new(badpk_s, 1u, &bprb));
       T_OK(ocaml_orm_row_buf_set_text(bprb, 0u, 0, "a"));
-      /* k1 is STRING (allocated), k2 is BLOB -> TYPE_MISMATCH frees vars[0].s_val! */
+      /* k1 is STRING (allocated), k2 is BLOB -> TYPE_MISMATCH frees
+       * vars[0].s_val! */
       T_ERR(OCAML_ORM_ERROR_TYPE_MISMATCH,
             ocaml_orm_schema_find_by_composite(db, badpk_s, bprb, &found));
       T_OK(ocaml_orm_row_buf_free(bprb));
@@ -884,9 +894,8 @@ static int test_schema_and_crud(void) {
       T_OK(ocaml_orm_schema_iter_close(dead_it));
     }
 
-    T_ERR(OCAML_ORM_ERROR_NULL_POINTER,
-          ocaml_orm_schema_find_with_relation_i32(db, user_s, 1, NULL, &pbuf,
-                                                  &cbuf));
+    T_ERR(OCAML_ORM_ERROR_NULL_POINTER, ocaml_orm_schema_find_with_relation_i32(
+                                            db, user_s, 1, NULL, &pbuf, &cbuf));
     T_ERR(OCAML_ORM_ERROR_NULL_POINTER,
           ocaml_orm_schema_find_with_relation_i32(db, user_s, 1, "posts", NULL,
                                                   &cbuf));
@@ -937,10 +946,10 @@ static int test_schema_and_crud(void) {
           ocaml_orm_schema_from_json(unsealed_s, "{}", &found));
     T_ASSERT(ocaml_orm_schema_from_json(user_s, "NOT JSON", &found) !=
              OCAML_ORM_OK);
-    /* Hyphenated key `N-BOOL`, int->f64 `score:7`, string->blob `raw:"ab"`, int->decimal `bal:5` */
+    /* Hyphenated key `N-BOOL`, int->f64 `score:7`, string->blob `raw:"ab"`,
+     * int->decimal `bal:5` */
     T_OK(ocaml_orm_schema_from_json(
-        user_s,
-        "{\"ID\":1,\"N-BOOL\":1,\"score\":7,\"raw\":\"ab\",\"bal\":5}",
+        user_s, "{\"ID\":1,\"N-BOOL\":1,\"score\":7,\"raw\":\"ab\",\"bal\":5}",
         &found));
     T_OK(ocaml_orm_row_buf_free(found));
     T_ERR(OCAML_ORM_ERROR_TYPE_MISMATCH,
@@ -992,7 +1001,8 @@ static int test_schema_and_crud(void) {
       T_OK(ocaml_orm_schema_validate(ai_s, ai_rb));
       T_OK(ocaml_orm_row_buf_free(ai_rb));
 
-      /* Non-nullable BLOB + fresh b->data == NULL & b->size == 0u + hyphen col */
+      /* Non-nullable BLOB + fresh b->data == NULL & b->size == 0u + hyphen col
+       */
       T_OK(ocaml_orm_schema_new("nn_blob_t", &nn_blob_s));
       T_OK(ocaml_orm_schema_add_col(nn_blob_s, "id", OCAML_ORM_COL_INT32, 1, 0,
                                     0, 0, 0, &cidx));
@@ -1018,7 +1028,8 @@ static int test_schema_and_crud(void) {
       T_OK(ocaml_orm_row_buf_free(found));
       T_OK(ocaml_orm_row_buf_free(nnb_rb));
       T_OK(ocaml_orm_schema_free(nn_blob_s));
-      /* Hyphen in schema col `raw-col` + `> 'z'` char `~` + both length mismatches */
+      /* Hyphen in schema col `raw-col` + `> 'z'` char `~` + both length
+       * mismatches */
       {
         ocaml_orm_schema_t *hyph_s = NULL;
         T_OK(ocaml_orm_schema_new("hyph_t", &hyph_s));
@@ -1036,7 +1047,8 @@ static int test_schema_and_crud(void) {
         T_OK(ocaml_orm_schema_free(hyph_s));
       }
 
-      /* Composite PK edge cases: NULL text/dec PKs, precision=0, rescale overflow, bind_decimal=NULL */
+      /* Composite PK edge cases: NULL text/dec PKs, precision=0, rescale
+       * overflow, bind_decimal=NULL */
       T_OK(ocaml_orm_schema_new("pk_edge_t", &pk_edge_s));
       T_OK(ocaml_orm_schema_add_col(pk_edge_s, "k_txt", OCAML_ORM_COL_TEXT, 1,
                                     0, 1, 0, 0, &cidx));
@@ -1057,7 +1069,8 @@ static int test_schema_and_crud(void) {
       T_OK(ocaml_orm_row_buf_set_null(pke_rb, 0u, 1));
       T_ERR(OCAML_ORM_ERROR_TYPE_MISMATCH,
             ocaml_orm_schema_find_by_composite(db, pk_edge_s, pke_rb, &found));
-      /* k_dec0 valid (precision=0), k_dec4 overflows DECIMAL(4,2) -> rescale fails at 1902 */
+      /* k_dec0 valid (precision=0), k_dec4 overflows DECIMAL(4,2) -> rescale
+       * fails at 1902 */
       {
         ocaml_orm_decimal_pod_t small_d;
         ocaml_orm_decimal_pod_t huge_d;
@@ -1065,8 +1078,9 @@ static int test_schema_and_crud(void) {
         T_OK(ocaml_orm_dec_from_str("99999.99", &huge_d));
         T_OK(ocaml_orm_row_buf_set_decimal(pke_rb, 0u, 1, &small_d));
         T_OK(ocaml_orm_row_buf_set_decimal(pke_rb, 0u, 2, &huge_d));
-        T_ERR(OCAML_ORM_ERROR_DECIMAL_OVERFLOW,
-              ocaml_orm_schema_find_by_composite(db, pk_edge_s, pke_rb, &found));
+        T_ERR(
+            OCAML_ORM_ERROR_DECIMAL_OVERFLOW,
+            ocaml_orm_schema_find_by_composite(db, pk_edge_s, pke_rb, &found));
         /* Valid k_dec4 + bind_decimal == NULL fallback */
         T_OK(ocaml_orm_row_buf_set_decimal(pke_rb, 0u, 2, &small_d));
         T_OK(ocaml_orm_schema_insert(db, pk_edge_s, pke_rb));
@@ -1185,15 +1199,19 @@ static int test_abstract_module(void) {
   char *json = NULL;
 
   T_OK(ocaml_orm_connect("sqlite://:memory:", &db));
-  T_OK(ocaml_orm_exec_raw(db, "CREATE TABLE dyn (i INT, f REAL, s TEXT, b BLOB, n INT, ns TEXT);"));
-  T_OK(ocaml_orm_exec_raw(db, "INSERT INTO dyn VALUES (42, 2.5, '123.45', X'CAFE', NULL, '99');"));
+  T_OK(ocaml_orm_exec_raw(
+      db, "CREATE TABLE dyn (i INT, f REAL, s TEXT, b BLOB, n INT, ns TEXT);"));
+  T_OK(ocaml_orm_exec_raw(
+      db, "INSERT INTO dyn VALUES (42, 2.5, '123.45', X'CAFE', NULL, '99');"));
 
-  T_OK(ocaml_orm_query_abstract(db, "SELECT * FROM dyn WHERE 1 = 0;", &empty_rs));
+  T_OK(ocaml_orm_query_abstract(db, "SELECT * FROM dyn WHERE 1 = 0;",
+                                &empty_rs));
   T_OK(ocaml_orm_rs_row_count(empty_rs, &rows));
   T_ASSERT(rows == 0u);
   T_OK(ocaml_orm_rs_col_count(empty_rs, 0u, &cols));
   T_ASSERT(cols == 0u);
-  T_ERR(OCAML_ORM_ERROR_OUT_OF_RANGE, ocaml_orm_rs_col_count(empty_rs, 1u, &cols));
+  T_ERR(OCAML_ORM_ERROR_OUT_OF_RANGE,
+        ocaml_orm_rs_col_count(empty_rs, 1u, &cols));
   T_OK(ocaml_orm_rs_free(empty_rs));
 
   T_OK(ocaml_orm_query_abstract(db, "SELECT i, f, s, b, n, ns FROM dyn;", &rs));
@@ -1247,7 +1265,8 @@ static int test_abstract_module(void) {
 
   T_OK(ocaml_orm_rs_free(rs));
   {
-    /* Exhaustive NULL, closed, out-of-range, variant, and mock-vtable guards for abstract */
+    /* Exhaustive NULL, closed, out-of-range, variant, and mock-vtable guards
+     * for abstract */
     struct ocaml_orm_db closed_db;
     struct ocaml_orm_rs closed_rs;
     ocaml_orm_rs_t *vr = NULL;
@@ -1279,35 +1298,28 @@ static int test_abstract_module(void) {
           ocaml_orm_rs_col_name(NULL, 0u, 0u, &nm));
     T_ERR(OCAML_ORM_ERROR_CLOSED_HANDLE,
           ocaml_orm_rs_col_name(&closed_rs, 0u, 0u, &nm));
-    T_ERR(OCAML_ORM_ERROR_OUT_OF_RANGE,
-          ocaml_orm_rs_col_name(vr, 5u, 0u, &nm));
-    T_ERR(OCAML_ORM_ERROR_OUT_OF_RANGE,
-          ocaml_orm_rs_col_name(vr, 0u, 5u, &nm));
+    T_ERR(OCAML_ORM_ERROR_OUT_OF_RANGE, ocaml_orm_rs_col_name(vr, 5u, 0u, &nm));
+    T_ERR(OCAML_ORM_ERROR_OUT_OF_RANGE, ocaml_orm_rs_col_name(vr, 0u, 5u, &nm));
 
     T_ERR(OCAML_ORM_ERROR_NULL_POINTER,
           ocaml_orm_rs_col_type(vr, 0u, 0u, NULL));
-    T_ERR(OCAML_ORM_ERROR_OUT_OF_RANGE,
-          ocaml_orm_rs_col_type(vr, 5u, 0u, &ct));
-    T_ERR(OCAML_ORM_ERROR_NULL_POINTER,
-          ocaml_orm_rs_is_null(vr, 0u, 0u, NULL));
+    T_ERR(OCAML_ORM_ERROR_OUT_OF_RANGE, ocaml_orm_rs_col_type(vr, 5u, 0u, &ct));
+    T_ERR(OCAML_ORM_ERROR_NULL_POINTER, ocaml_orm_rs_is_null(vr, 0u, 0u, NULL));
     T_ERR(OCAML_ORM_ERROR_OUT_OF_RANGE,
           ocaml_orm_rs_is_null(vr, 5u, 0u, &is_null));
     T_ERR(OCAML_ORM_ERROR_NULL_POINTER,
           ocaml_orm_rs_get_bool(vr, 0u, 0u, NULL));
     T_ERR(OCAML_ORM_ERROR_TYPE_MISMATCH,
           ocaml_orm_rs_get_bool(vr, 0u, 0u, &bval));
-    T_ERR(OCAML_ORM_ERROR_NULL_POINTER,
-          ocaml_orm_rs_get_i32(vr, 0u, 0u, NULL));
+    T_ERR(OCAML_ORM_ERROR_NULL_POINTER, ocaml_orm_rs_get_i32(vr, 0u, 0u, NULL));
     T_ERR(OCAML_ORM_ERROR_TYPE_MISMATCH,
           ocaml_orm_rs_get_i32(vr, 0u, 0u, &i32v));
-    T_ERR(OCAML_ORM_ERROR_NULL_POINTER,
-          ocaml_orm_rs_get_i64(vr, 0u, 0u, NULL));
+    T_ERR(OCAML_ORM_ERROR_NULL_POINTER, ocaml_orm_rs_get_i64(vr, 0u, 0u, NULL));
     T_ERR(OCAML_ORM_ERROR_OUT_OF_RANGE,
           ocaml_orm_rs_get_i64(vr, 5u, 0u, &i64v));
     T_ERR(OCAML_ORM_ERROR_TYPE_MISMATCH,
           ocaml_orm_rs_get_i64(vr, 0u, 1u, &i64v)); /* empty string */
-    T_ERR(OCAML_ORM_ERROR_NULL_POINTER,
-          ocaml_orm_rs_get_f64(vr, 0u, 0u, NULL));
+    T_ERR(OCAML_ORM_ERROR_NULL_POINTER, ocaml_orm_rs_get_f64(vr, 0u, 0u, NULL));
     T_ERR(OCAML_ORM_ERROR_OUT_OF_RANGE,
           ocaml_orm_rs_get_f64(vr, 5u, 0u, &f64v));
     T_ERR(OCAML_ORM_ERROR_NULL_POINTER,
@@ -1350,7 +1362,8 @@ static int test_abstract_module(void) {
       T_OK(ocaml_orm_free_ptr(blob));
 
       vr->arr.items[0].kvs[0].value.type = CDD_C_VARIANT_TYPE_DECIMAL;
-      (void)c_orm_decimal_from_int64(7, &vr->arr.items[0].kvs[0].value.value.d_val);
+      (void)c_orm_decimal_from_int64(
+          7, &vr->arr.items[0].kvs[0].value.value.d_val);
       T_OK(ocaml_orm_rs_col_type(vr, 0u, 0u, &ct));
       T_ASSERT(ct == OCAML_ORM_COL_DECIMAL);
       T_OK(ocaml_orm_rs_get_decimal(vr, 0u, 0u, &dec));
@@ -1487,7 +1500,8 @@ static int test_ast_module(void) {
   }
   T_OK(ocaml_orm_ast_free(ups));
 
-  /* Rich SELECT AST with CTE, subquery EXISTS, UNION, JOIN, WINDOW, CAST, FUNC */
+  /* Rich SELECT AST with CTE, subquery EXISTS, UNION, JOIN, WINDOW, CAST, FUNC
+   */
   T_OK(ocaml_orm_ast_new_select("orders", "", &sub));
   T_OK(ocaml_orm_ast_where_cmp(sub, 0, "id", "=", "1", 0));
 
@@ -1550,14 +1564,14 @@ static int test_ast_module(void) {
   T_OK(ocaml_orm_ast_free(sub));
   T_OK(ocaml_orm_ast_free(q));
   {
-    /* Exhaustive NULL, closed, empty-string, dialect, and exec error guards for AST */
+    /* Exhaustive NULL, closed, empty-string, dialect, and exec error guards for
+     * AST */
     struct ocaml_orm_ast closed_ast;
     struct ocaml_orm_db closed_db;
     ocaml_orm_schema_t *unsealed = NULL;
     ocaml_orm_decimal_pod_t bad_dec;
-    static const char *drv_names[7] = {"postgres", "postgresql", "mysql",
-                                       "mariadb",  "db2",        "odbc",
-                                       NULL};
+    static const char *drv_names[7] = {
+        "postgres", "postgresql", "mysql", "mariadb", "db2", "odbc", NULL};
     int k;
 
     memset(&closed_ast, 0, sizeof(closed_ast));
@@ -1566,8 +1580,7 @@ static int test_ast_module(void) {
     bad_dec.is_nan = 1;
 
     T_OK(ocaml_orm_schema_new("un", &unsealed));
-    T_ERR(OCAML_ORM_ERROR_NULL_POINTER,
-          ocaml_orm_ast_new_select(NULL, "", &q));
+    T_ERR(OCAML_ORM_ERROR_NULL_POINTER, ocaml_orm_ast_new_select(NULL, "", &q));
     T_ERR(OCAML_ORM_ERROR_NULL_POINTER,
           ocaml_orm_ast_new_select("t", NULL, &q));
     T_ERR(OCAML_ORM_ERROR_NULL_POINTER,
@@ -1802,7 +1815,8 @@ static int test_ast_module(void) {
       db->raw->driver_name = orig_drv;
     }
     T_OK(ocaml_orm_ast_free(sub));
-    /* Exercise ast_bind_params bind_decimal==NULL, ast_exec finalize error, and where_exists error */
+    /* Exercise ast_bind_params bind_decimal==NULL, ast_exec finalize error, and
+     * where_exists error */
     {
       c_orm_driver_vtable_t vt_copy = *db->raw->vtable;
       const c_orm_driver_vtable_t *orig_vt = db->raw->vtable;

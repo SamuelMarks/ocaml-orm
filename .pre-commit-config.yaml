@@ -1,4 +1,6 @@
-# Self-contained offline pre-commit quality gates for ocaml-orm.
+# Self-contained + PyPI-provisioned pre-commit quality gates for ocaml-orm.
+# Enforces 100% doc coverage, 100% fn/line/branch test coverage, strongest lints,
+# code formatting, builds, and tests across OCaml 5.5+, ISO C89, and Python.
 # Never invokes `git push`.
 
 repos:
@@ -6,38 +8,38 @@ repos:
     hooks:
       - id: check-merge-conflict
         name: Check for unresolved Git merge conflict markers
-        language: system
+        language: python
         always_run: true
         pass_filenames: false
         entry: >-
           python3 -c 'import os, re, sys;
-          skip = {".git", "_build", "_opam", "build", "build_cov", "build_asan", "_coverage"};
+          skip = {".git", "_build", "_opam", "build", "build_cov", "build_asan", "_coverage", "dist", "__pycache__", ".mypy_cache", ".pytest_cache", ".ruff_cache"};
           pat = re.compile(rb"^(<<<<<<< |=======\r?$|>>>>>>> )", re.M);
           bad = [];
           [bad.append(os.path.join(r, f))
           for r, ds, fs in os.walk(".")
-          if ds.__setitem__(slice(None), [d for d in ds if d not in skip and not d.startswith("build_")]) is None
+          if ds.__setitem__(slice(None), [d for d in ds if d not in skip and not d.startswith("build_") and not d.endswith(".egg-info")]) is None
           for f in sorted(fs)
-          if not f.endswith((".a", ".o", ".so", ".dylib", ".exe", ".coverage", ".gcda", ".gcno"))
+          if not f.endswith((".a", ".o", ".so", ".dylib", ".dll", ".exe", ".coverage", ".gcda", ".gcno", ".pyc", ".gz", ".zip", ".whl"))
           and pat.search(open(os.path.join(r, f), "rb").read())];
           sys.exit("Merge conflict markers in: " + ", ".join(bad) if bad else 0)'
 
       - id: trailing-whitespace
-        name: Verify zero trailing whitespace in source and docs
-        language: system
+        name: Verify zero trailing whitespace in source, CI, and docs
+        language: python
         always_run: true
         pass_filenames: false
         entry: >-
           python3 -c 'import os, sys;
-          skip = {".git", "_build", "_opam", "build", "build_cov", "build_asan", "_coverage", "src/generated", "lib/raw", "lib_ctypes", "ffi"};
-          exts = (".c", ".h", ".ml", ".mli", ".md", ".py", ".sh", ".yaml", ".yml", ".in");
+          skip = {".git", "_build", "_opam", "build", "build_cov", "build_asan", "_coverage", "dist", "__pycache__", ".mypy_cache", ".pytest_cache", ".ruff_cache", "src/generated", "lib/raw", "lib_ctypes", "ffi"};
+          exts = (".c", ".h", ".ml", ".mli", ".md", ".py", ".sh", ".yaml", ".yml", ".toml", ".in");
           bad = [];
           [bad.append(f"{p}:{i+1}")
           for r, ds, fs in os.walk(".")
-          if ds.__setitem__(slice(None), [d for d in ds if d not in skip and not d.startswith("build_")]) is None
+          if ds.__setitem__(slice(None), [d for d in ds if d not in skip and not d.startswith("build_") and not d.endswith(".egg-info")]) is None
           for fn in sorted(fs)
           for p in [os.path.relpath(os.path.join(r, fn), ".")]
-          if (p.endswith(exts) or fn in ("Makefile", "dune", "dune-project"))
+          if (p.endswith(exts) or fn in ("Makefile", "CMakeLists.txt", "dune", "dune-project", "ocaml-orm.opam"))
           and not any(p.startswith(s + "/") for s in skip)
           for i, ln in enumerate(open(p, "r", encoding="utf-8").read().splitlines())
           if ln.endswith((" ", "\t"))];
@@ -45,51 +47,156 @@ repos:
 
       - id: end-of-file-fixer
         name: Verify single trailing newline at EOF
-        language: system
+        language: python
         always_run: true
         pass_filenames: false
         entry: >-
           python3 -c 'import os, sys;
-          skip = {".git", "_build", "_opam", "build", "build_cov", "build_asan", "_coverage", "src/generated", "lib/raw", "lib_ctypes", "ffi"};
-          exts = (".c", ".h", ".ml", ".mli", ".md", ".py", ".sh", ".yaml", ".yml", ".in");
+          skip = {".git", "_build", "_opam", "build", "build_cov", "build_asan", "_coverage", "dist", "__pycache__", ".mypy_cache", ".pytest_cache", ".ruff_cache", "src/generated", "lib/raw", "lib_ctypes", "ffi"};
+          exts = (".c", ".h", ".ml", ".mli", ".md", ".py", ".sh", ".yaml", ".yml", ".toml", ".in");
           bad = [];
           [bad.append(p)
           for r, ds, fs in os.walk(".")
-          if ds.__setitem__(slice(None), [d for d in ds if d not in skip and not d.startswith("build_")]) is None
+          if ds.__setitem__(slice(None), [d for d in ds if d not in skip and not d.startswith("build_") and not d.endswith(".egg-info")]) is None
           for fn in sorted(fs)
           for p in [os.path.relpath(os.path.join(r, fn), ".")]
-          if (p.endswith(exts) or fn in ("Makefile", "dune", "dune-project"))
+          if (p.endswith(exts) or fn in ("Makefile", "CMakeLists.txt", "dune", "dune-project", "ocaml-orm.opam"))
           and not any(p.startswith(s + "/") for s in skip)
           for data in [open(p, "rb").read()]
           if len(data) > 0 and (not data.endswith(b"\n") or data.endswith(b"\n\n"))];
           sys.exit("EOF newline violation in: " + ", ".join(bad) if bad else 0)'
 
-      - id: forbid-git-push-in-scripts
-        name: Forbid git push in Makefile and automation scripts
-        language: system
+      - id: check-yaml-json-toml
+        name: PyPI YAML, JSON, and TOML syntax & schema validation
+        language: python
+        additional_dependencies: &pypi_quality_deps
+          - build>=1.2.0
+          - clang-format>=18.0.0
+          - cmake>=3.28.0
+          - coverage>=7.6.0
+          - gcovr>=8.0
+          - hatchling>=1.21.0
+          - libclang>=18.0.0
+          - mypy>=1.11.0
+          - ninja>=1.11.1
+          - pytest>=8.0.0
+          - pyyaml>=6.0
+          - ruff>=0.8.0
+          - tomli>=2.0.0
+          - types-PyYAML>=6.0
+          - yamllint>=1.35.0
         always_run: true
         pass_filenames: false
         entry: >-
-          python3 -c 'import glob, re, sys;
-          targets = ["Makefile", "make.bat"] + sorted(glob.glob("scripts/*"));
+          sh -c 'python3 -c "import json, os, tomli, yaml;
+          skip = {\".git\", \"_build\", \"_opam\", \"build\", \"build_cov\", \"build_asan\", \"_coverage\", \"dist\"};
+          [list(yaml.safe_load_all(open(os.path.join(r, f), \"r\", encoding=\"utf-8\")))
+          if f.endswith((\".yml\", \".yaml\")) or f == \".clang-format\"
+          else (tomli.load(open(os.path.join(r, f), \"rb\")) if f.endswith(\".toml\")
+          else json.load(open(os.path.join(r, f), \"r\", encoding=\"utf-8\")))
+          for r, ds, fs in os.walk(\".\")
+          if ds.__setitem__(slice(None), [d for d in ds if d not in skip and not d.startswith(\"build_\") and not d.endswith(\".egg-info\")]) is None
+          for f in sorted(fs)
+          if f.endswith((\".yml\", \".yaml\", \".json\", \".toml\")) or f == \".clang-format\"]" &&
+          yamllint --strict .pre-commit-config.yaml .yamllint.yml .github/workflows'
+
+      - id: forbid-git-push-in-scripts
+        name: Forbid git push in Makefile, workflows, and automation scripts
+        language: python
+        always_run: true
+        pass_filenames: false
+        entry: >-
+          python3 -c 'import glob, os, re, sys;
+          targets = [p for p in (["Makefile", "make.bat"] + sorted(glob.glob("scripts/*")) + sorted(glob.glob(".github/workflows/*.yml"))) if os.path.isfile(p)];
+          pat = re.compile(r"\bgit" + r"\s+push\b");
           bad = [];
           [bad.append(f"{p}:{i+1}")
           for p in targets
           for i, ln in enumerate(open(p, "r", encoding="utf-8").read().splitlines())
           if not ln.lstrip().startswith(("#", "REM ", "::"))
-          and re.search(r"\bgit\s+push\b", ln)];
+          and pat.search(ln)];
           sys.exit("Forbidden git push found in: " + ", ".join(bad) if bad else 0)'
 
-      - id: c-fmt-and-cppcheck
-        name: ISO C89 clang-format and cppcheck static analysis
-        language: system
+      - id: pypi-check-code-formatting
+        name: PyPI code formatting check (C89 clang-format, Python ruff, YAML, Dune)
+        language: python
+        additional_dependencies: *pypi_quality_deps
         always_run: true
         pass_filenames: false
         entry: >-
-          sh -c 'clang-format --dry-run --Werror include/*.h src/c/*.h src/c/*.c &&
-          if command -v cppcheck >/dev/null 2>&1; then
-          cppcheck --error-exitcode=1 --enable=warning,performance,portability --suppress=missingIncludeSystem -I include -I src/c include src/c;
+          sh -c 'clang-format --dry-run --Werror include/*.h src/c/*.h src/c/*.c tests/c/*.h tests/c/*.c &&
+          ruff format --check scripts tests/python &&
+          yamllint --strict .pre-commit-config.yaml .yamllint.yml .github/workflows &&
+          if [ -d "$PWD/_opam/opam-root/default" ]; then
+            OPAMROOT="$PWD/_opam/opam-root" OPAMSWITCH="default" opam exec --root="$PWD/_opam/opam-root" --switch=default -- dune build @fmt;
+          else
+            opam exec -- dune build @fmt;
           fi'
+
+      - id: pypi-python-lint-type-doc
+        name: PyPI Python ruff strongest lints, strict mypy & 100% doc coverage
+        language: python
+        additional_dependencies: *pypi_quality_deps
+        always_run: true
+        pass_filenames: false
+        entry: >-
+          sh -c 'ruff check scripts tests/python &&
+          mypy --strict --ignore-missing-imports scripts tests/python &&
+          python3 scripts/check_python_docs.py scripts tests/python'
+
+      - id: pypi-build
+        name: PyPI build gate (Python wheel/sdist, CMake C89 static/shared, OCaml 5.5 SDK & CLI)
+        language: python
+        additional_dependencies: *pypi_quality_deps
+        always_run: true
+        pass_filenames: false
+        entry: >-
+          sh -c 'python3 -m compileall -q scripts tests/python &&
+          python3 scripts/package_release.py --mode python --version v0.1.0-check --repo-root . --out-dir build_pypi_tmp &&
+          rm -rf build_pypi_tmp &&
+          make build-c &&
+          if [ -d "$PWD/_opam/opam-root/default" ]; then
+            export OPAMROOT="$PWD/_opam/opam-root" OPAMSWITCH="default";
+            OPAM_RUN="opam exec --root=$PWD/_opam/opam-root --switch=default --";
+          else
+            OPAM_RUN="opam exec --";
+          fi &&
+          $OPAM_RUN dune build @all @install @doc'
+
+      - id: pypi-test
+        name: PyPI test & 100% coverage gate (pytest, CTest, ASan+UBSan, gcovr, bisect_ppx_ng)
+        language: python
+        additional_dependencies: *pypi_quality_deps
+        always_run: true
+        pass_filenames: false
+        entry: >-
+          sh -c 'python3 -m coverage run --branch --source=scripts -m pytest -q tests/python &&
+          python3 -m coverage report --fail-under=100 --show-missing &&
+          make test-c &&
+          ASAN_DIR="${TMPDIR:-/tmp}/ocaml_orm_asan_$$" &&
+          COV_DIR="${TMPDIR:-/tmp}/ocaml_orm_cov_$$" &&
+          cmake -S . -B "$ASAN_DIR" -DCMAKE_BUILD_TYPE=Release -DOCAML_ORM_ENABLE_ASAN=ON &&
+          cmake --build "$ASAN_DIR" -j8 &&
+          ctest --test-dir "$ASAN_DIR" --output-on-failure &&
+          rm -rf "$ASAN_DIR" &&
+          make coverage-c COV_C_DIR="$COV_DIR" &&
+          if [ -d "$PWD/_opam/opam-root/default" ]; then
+            export OPAMROOT="$PWD/_opam/opam-root" OPAMSWITCH="default";
+            OPAM_RUN="opam exec --root=$PWD/_opam/opam-root --switch=default --";
+          else
+            OPAM_RUN="opam exec --";
+          fi &&
+          if [ "$(uname -s)" = "Darwin" ]; then
+            DYLIB="$PWD/build/lib/libocaml_orm_c.dylib";
+          else
+            DYLIB="$PWD/build/lib/libocaml_orm_c.so";
+          fi &&
+          rm -rf _coverage bisect*.coverage coverage.xml coverage.summary &&
+          mkdir -p _coverage &&
+          BISECT_FILE="$PWD/_coverage/bisect" OCAML_ORM_DYLIB_TEST_PATH="$DYLIB" $OPAM_RUN dune runtest --instrument-with bisect_ppx_ng --force &&
+          $OPAM_RUN bisect-ppx-report cobertura coverage.xml --coverage-path _coverage &&
+          $OPAM_RUN bisect-ppx-report summary --per-file --coverage-path _coverage > coverage.summary &&
+          $OPAM_RUN dune exec tools/check_coverage_cli.exe -- coverage.xml --summary coverage.summary --dirs lib,lib_ctypes,bin,tools'
 
       - id: check-cdd-bindings-drift
         name: Verify zero FFI binding drift via cdd-c
@@ -98,41 +205,30 @@ repos:
         pass_filenames: false
         entry: ./scripts/generate_bindings.sh --check
 
-      - id: c-build-test-asan-cov-doc
-        name: ISO C89 build, CTest, ASan+UBSan, 100% gcovr coverage, Doxygen & enum check
-        language: system
+      - id: static-analysis-doc-and-shields
+        name: PyPI C89 & OCaml 5.5+ static analysis, 100% doc coverage & README shields check
+        language: python
+        additional_dependencies: *pypi_quality_deps
         always_run: true
         pass_filenames: false
         entry: >-
-          sh -c 'make test-c &&
-          cmake -S . -B build_asan -DCMAKE_BUILD_TYPE=Debug -DOCAML_ORM_ENABLE_ASAN=ON &&
-          cmake --build build_asan -j8 &&
-          ctest --test-dir build_asan --output-on-failure &&
-          rm -rf build_asan &&
-          make coverage-c &&
-          if command -v doxygen >/dev/null 2>&1; then
-          sed "s|@PROJECT_SOURCE_DIR@|$PWD|g; s|@PROJECT_BINARY_DIR@|$PWD/build|g" Doxyfile.in > build/Doxyfile &&
-          doxygen build/Doxyfile;
+          sh -c 'if command -v cppcheck >/dev/null 2>&1; then
+            cppcheck --error-exitcode=1 --enable=warning,performance,portability --suppress=missingIncludeSystem -I include -I src/c include src/c;
           fi &&
-          python3 scripts/check_enum_returns_clang.py include src/c -p build'
-
-      - id: ocaml-fmt-lint-doc-unsafe
-        name: OCaml 5.5 format, opam lint, fatal odoc, 100% doc coverage & no-unsafe audit
-        language: system
-        always_run: true
-        pass_filenames: false
-        entry: >-
-          sh -c 'make fmt-check &&
-          opam exec --root="$PWD/_opam/opam-root" --switch="default" -- opam lint ocaml-orm.opam &&
-          opam exec --root="$PWD/_opam/opam-root" --switch="default" -- dune build @doc &&
-          opam exec --root="$PWD/_opam/opam-root" --switch="default" -- dune exec tools/check_doc_coverage_cli.exe -- lib lib_ctypes bin tools test &&
-          opam exec --root="$PWD/_opam/opam-root" --switch="default" -- dune exec tools/check_no_unsafe_cli.exe -- lib lib_ctypes bin tools test'
-
-      - id: ocaml-coverage-and-shields
-        name: OCaml 5.5 100% bisect_ppx_ng coverage & README shields verification
-        language: system
-        always_run: true
-        pass_filenames: false
-        entry: >-
-          sh -c 'make shields &&
-          opam exec --root="$PWD/_opam/opam-root" --switch="default" -- dune exec tools/update_shields_cli.exe -- --readme README.md --doc-dirs lib,lib_ctypes,bin,tools --coverage-summary coverage.summary --coverage-xml coverage.xml --check'
+          if command -v doxygen >/dev/null 2>&1 && [ -f Doxyfile.in ]; then
+            mkdir -p build &&
+            sed "s|@PROJECT_SOURCE_DIR@|$PWD|g; s|@PROJECT_BINARY_DIR@|$PWD/build|g" Doxyfile.in > build/Doxyfile &&
+            doxygen build/Doxyfile;
+          fi &&
+          python3 scripts/generate_undercovered.py --doc &&
+          python3 scripts/check_enum_returns_clang.py include src/c -p build &&
+          if [ -d "$PWD/_opam/opam-root/default" ]; then
+            export OPAMROOT="$PWD/_opam/opam-root" OPAMSWITCH="default";
+            OPAM_RUN="opam exec --root=$PWD/_opam/opam-root --switch=default --";
+          else
+            OPAM_RUN="opam exec --";
+          fi &&
+          $OPAM_RUN opam lint ocaml-orm.opam &&
+          $OPAM_RUN dune exec tools/check_doc_coverage_cli.exe -- lib lib_ctypes bin tools test &&
+          $OPAM_RUN dune exec tools/check_no_unsafe_cli.exe -- lib lib_ctypes bin tools test &&
+          $OPAM_RUN dune exec tools/update_shields_cli.exe -- --readme README.md --doc-dirs lib,lib_ctypes,bin,tools --coverage-summary coverage.summary --coverage-xml coverage.xml --check'

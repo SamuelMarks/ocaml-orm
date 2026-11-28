@@ -8,6 +8,8 @@ _opam/
 # Coverage & profiling artifacts
 _coverage/
 *.coverage
+.coverage
+.coverage.*
 coverage.xml
 coverage.summary
 *.gcda
@@ -16,10 +18,20 @@ coverage.summary
 *.profraw
 *.profdata
 
-# C / CMake build artifacts
+# Python tool & test caches
+__pycache__/
+*.py[cod]
+*.egg-info/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+build_pypi_tmp/
+
+# C / CMake & release build artifacts
 build/
 build_*/
 cmake-build-*/
+dist/
 CMakeFiles/
 CMakeCache.txt
 cmake_install.cmake

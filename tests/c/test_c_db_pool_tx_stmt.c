@@ -1,8 +1,8 @@
 /**
  * @file test_c_db_pool_tx_stmt.c
  * @module ocaml_orm_c_tests
- * @brief Exhaustive ISO C89 unit tests for `ocaml_orm_db.c`, `ocaml_orm_pool.c`,
- * `ocaml_orm_tx.c`, and `ocaml_orm_stmt.c`.
+ * @brief Exhaustive ISO C89 unit tests for `ocaml_orm_db.c`,
+ * `ocaml_orm_pool.c`, `ocaml_orm_tx.c`, and `ocaml_orm_stmt.c`.
  */
 
 /* clang-format off */
@@ -245,8 +245,10 @@ static int test_db_module(void) {
         ocaml_orm_get_timezone(NULL, &tz_off, &tz_name));
   T_ERR(OCAML_ORM_ERROR_CLOSED_HANDLE,
         ocaml_orm_get_timezone(&closed_db, &tz_off, &tz_name));
-  T_ERR(OCAML_ORM_ERROR_NULL_POINTER, ocaml_orm_get_timezone(db, NULL, &tz_name));
-  T_ERR(OCAML_ORM_ERROR_NULL_POINTER, ocaml_orm_get_timezone(db, &tz_off, NULL));
+  T_ERR(OCAML_ORM_ERROR_NULL_POINTER,
+        ocaml_orm_get_timezone(db, NULL, &tz_name));
+  T_ERR(OCAML_ORM_ERROR_NULL_POINTER,
+        ocaml_orm_get_timezone(db, &tz_off, NULL));
   T_OK(ocaml_orm_get_timezone(db, &tz_off, &tz_name));
   T_ASSERT(tz_off == 780 && strcmp(tz_name, "Pacific/Auckland") == 0);
 
@@ -403,10 +405,9 @@ static int test_stmt_module(void) {
   T_OK(ocaml_orm_connect("sqlite://:memory:", &db));
   T_OK(ocaml_orm_enable_stmt_cache(db, 8u));
   T_OK(ocaml_orm_exec_raw(
-      db,
-      "CREATE TABLE all_types ("
-      "n_col INTEGER, b_col INTEGER, i32_col INTEGER, i64_col INTEGER, "
-      "f64_col REAL, t_col TEXT, bl_col BLOB, bg_col BLOB, d_col TEXT);"));
+      db, "CREATE TABLE all_types ("
+          "n_col INTEGER, b_col INTEGER, i32_col INTEGER, i64_col INTEGER, "
+          "f64_col REAL, t_col TEXT, bl_col BLOB, bg_col BLOB, d_col TEXT);"));
 
   T_ERR(OCAML_ORM_ERROR_INVALID_HANDLE,
         ocaml_orm_stmt_prepare(NULL, "SELECT 1", &ins));
