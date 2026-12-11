@@ -29,8 +29,21 @@ let extract_xml_attr attr line =
   in
   find 0
 
+(** Normalizes Windows backslash path separators [`\\`] to POSIX forward slashes [`/`].
+    @param path Raw file or directory path string.
+    @return Path string with every [`\\`] replaced by [`/`]. *)
+let normalize_slashes (path : string) : string =
+  String.map (fun c -> if c = '\x5c' then '/' else c) path
+
+(** Normalizes a target directory path into a slash-terminated prefix (e.g. ["lib/"]).
+    @param dir Directory path string.
+    @return Slash-normalized directory prefix ending with [`/`]. *)
+let normalize_dir_prefix (dir : string) : string =
+  let norm = normalize_slashes dir in
+  if String.ends_with ~suffix:"/" norm then norm else norm ^ "/"
+
 (** Checks whether [path] starts with any prefix in [prefixes].
-    @param prefixes Allowed directory prefixes (e.g., [["lib/"; "bin/"]]).
+    @param prefixes Allowed slash-normalized directory prefixes (e.g., [["lib/"; "bin/"]]).
     @param path Normalized relative file path.
     @return [true] if [path] matches at least one prefix. *)
 let matches_any_prefix prefixes path =
@@ -61,6 +74,7 @@ let split_xml_tags xml_content =
     @param xml_content Raw Cobertura XML report content.
     @return Ordered list of coverage [gap] records (empty when 100% covered). *)
 let check_cobertura_xml ~target_prefixes xml_content =
+  let norm_prefixes = List.map normalize_dir_prefix target_prefixes in
   let tags = split_xml_tags xml_content in
   let current_file = ref None in
   let seen_target_class = ref false in
@@ -70,7 +84,8 @@ let check_cobertura_xml ~target_prefixes xml_content =
       let line = String.trim raw_line in
       if String.starts_with ~prefix:"<class " line then (
         match extract_xml_attr "filename" line with
-        | Some fname when matches_any_prefix target_prefixes fname ->
+        | Some fname
+          when matches_any_prefix norm_prefixes (normalize_slashes fname) ->
             seen_target_class := true;
             current_file := Some fname;
             (match extract_xml_attr "line-rate" line with
@@ -136,6 +151,7 @@ let check_cobertura_xml ~target_prefixes xml_content =
     @param summary_content Raw text output of [bisect-ppx-report summary --per-file].
     @return Ordered list of coverage [gap] records (empty when every point in every target file is visited). *)
 let check_bisect_summary ~target_prefixes summary_content =
+  let norm_prefixes = List.map normalize_dir_prefix target_prefixes in
   let lines = String.split_on_char '\x0a' summary_content in
   let gaps = ref [] in
   List.iter
@@ -153,8 +169,9 @@ let check_bisect_summary ~target_prefixes summary_content =
       let file_tok_opt =
         List.find_opt
           (fun tok ->
-            Filename.check_suffix tok ".ml"
-            && matches_any_prefix target_prefixes tok)
+            let norm_tok = normalize_slashes tok in
+            Filename.check_suffix norm_tok ".ml"
+            && matches_any_prefix norm_prefixes norm_tok)
           tokens
       in
       match file_tok_opt with
@@ -268,21 +285,21 @@ let read_file_safe path =
     Ok s
   with Sys_error msg -> Error msg
 
-(** Checks whether [path] (or its `(copy_files ...)` top-dir basename) is listed
-    in [bisect-ppx-report summary --per-file] output.
+(** Checks whether slash-normalized [norm_path] (or its `(copy_files ...)` top-dir basename)
+    is listed in slash-normalized [norm_summary] output.
     @param target_dirs Target root directories.
-    @param path Source `.ml` path.
-    @param summary_content Optional Bisect summary text.
-    @return [true] if [path] is recorded in [summary_content]. *)
-let is_in_bisect_summary ~target_dirs path summary_content =
-  if String.equal summary_content "" then false
-  else if String.includes ~affix:path summary_content then true
+    @param norm_path Slash-normalized source `.ml` path.
+    @param norm_summary Slash-normalized Bisect summary text.
+    @return [true] if [norm_path] is recorded in [norm_summary]. *)
+let is_in_bisect_summary ~target_dirs norm_path norm_summary =
+  if String.equal norm_summary "" then false
+  else if String.includes ~affix:norm_path norm_summary then true
   else
-    let base = Filename.basename path in
+    let base = Filename.basename norm_path in
     List.exists
       (fun d ->
-        let flat = Filename.concat d base in
-        String.includes ~affix:flat summary_content)
+        let flat = normalize_dir_prefix d ^ base in
+        String.includes ~affix:flat norm_summary)
       target_dirs
 
 (** Verifies that every executable [.ml] file under [target_dirs] appears in the Cobertura report
@@ -293,6 +310,8 @@ let is_in_bisect_summary ~target_dirs path summary_content =
     @return List of [gap] records for any [.ml] module missing from instrumentation output. *)
 let check_all_modules_instrumented ?(summary_content = "") ~target_dirs
     xml_content =
+  let norm_xml = normalize_slashes xml_content in
+  let norm_summary = normalize_slashes summary_content in
   let ml_files = List.concat_map list_ml_files target_dirs in
   List.filter_map
     (fun path ->
@@ -315,10 +334,11 @@ let check_all_modules_instrumented ?(summary_content = "") ~target_dirs
               }
           else if not (has_executable_let content) then None
           else
-            let needle = "filename=\x22" ^ path ^ "\x22" in
+            let norm_path = normalize_slashes path in
+            let needle = "filename=\x22" ^ norm_path ^ "\x22" in
             if
-              String.includes ~affix:needle xml_content
-              || is_in_bisect_summary ~target_dirs path summary_content
+              String.includes ~affix:needle norm_xml
+              || is_in_bisect_summary ~target_dirs norm_path norm_summary
             then None
             else
               Some
@@ -365,11 +385,7 @@ let run argv =
       Printf.eprintf "[COVERAGE ERROR] %s\x0a%!" msg;
       2
   | Ok (xml_path, summary_opt, dirs) -> (
-      let prefixes =
-        List.map
-          (fun d -> if String.ends_with ~suffix:"/" d then d else d ^ "/")
-          dirs
-      in
+      let prefixes = List.map normalize_dir_prefix dirs in
       match read_file_safe xml_path with
       | Error msg ->
           Printf.eprintf "[COVERAGE IO ERROR] %s: %s\x0a%!" xml_path msg;

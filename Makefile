@@ -12,10 +12,13 @@ JOBS ?= 8
 UNAME_S := $(shell uname -s 2>/dev/null || echo Unknown)
 ifeq ($(UNAME_S),Darwin)
   DYLIB_PATH ?= $(CURDIR)/$(BUILD_DIR)/lib/libocaml_orm_c.dylib
+  WIN_CTYPES_ENV =
 else ifneq (,$(findstring MINGW,$(UNAME_S))$(findstring MSYS,$(UNAME_S))$(findstring CYGWIN,$(UNAME_S)))
   DYLIB_PATH ?= $(CURDIR)/$(BUILD_DIR)/bin/libocaml_orm_c.dll
+  WIN_CTYPES_ENV = OCAML_ORM_LIB_PATH="$(DYLIB_PATH)"
 else
   DYLIB_PATH ?= $(CURDIR)/$(BUILD_DIR)/lib/libocaml_orm_c.so
+  WIN_CTYPES_ENV =
 endif
 
 .PHONY: all deps regen regen-check build-c build test-c test-py test doc doc-check \
@@ -76,7 +79,7 @@ test-py:
 	python3 -m coverage report --fail-under=100 --show-missing
 
 test: test-c build
-	OCAML_ORM_DYLIB_TEST_PATH="$(DYLIB_PATH)" $(OPAM_EXEC) dune runtest --force
+	$(WIN_CTYPES_ENV) OCAML_ORM_DYLIB_TEST_PATH="$(DYLIB_PATH)" $(OPAM_EXEC) dune runtest --force
 
 doc: build
 	$(OPAM_EXEC) dune build @doc
@@ -101,7 +104,7 @@ coverage-c:
 coverage: coverage-c build-c test-py
 	rm -rf _coverage bisect*.coverage coverage.xml coverage.summary
 	mkdir -p _coverage
-	BISECT_FILE="$(CURDIR)/_coverage/bisect" OCAML_ORM_DYLIB_TEST_PATH="$(DYLIB_PATH)" \
+	BISECT_FILE="$(CURDIR)/_coverage/bisect" $(WIN_CTYPES_ENV) OCAML_ORM_DYLIB_TEST_PATH="$(DYLIB_PATH)" \
 		$(OPAM_EXEC) dune runtest --instrument-with bisect_ppx_ng --force
 	$(OPAM_EXEC) bisect-ppx-report cobertura coverage.xml --coverage-path _coverage
 	$(OPAM_EXEC) bisect-ppx-report summary --per-file --coverage-path _coverage > coverage.summary

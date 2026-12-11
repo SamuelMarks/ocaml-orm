@@ -374,7 +374,7 @@ jobs:
             MINGW_BIN_WIN="$MINGW_BIN_DIR"
           fi
           echo "$MINGW_BIN_WIN" >> "$GITHUB_PATH"
-          echo "mingw_bin_dir=$MINGW_BIN_DIR" >> "$GITHUB_OUTPUT"
+          echo "mingw_bin_dir=$MINGW_BIN_WIN" >> "$GITHUB_OUTPUT"
           "$MINGW_BIN_DIR/cmake.exe" -S . -B build -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_C_COMPILER="$MINGW_CC_WIN"
@@ -388,10 +388,11 @@ jobs:
             export OCAML_ORM_DYLIB_TEST_PATH="$PWD/build/lib/libocaml_orm_c.dylib"
           elif [ "${{ matrix.os_name }}" = "windows" ]; then
             if command -v cygpath >/dev/null 2>&1; then
-              export OCAML_ORM_DYLIB_TEST_PATH="$(cygpath -m "$PWD/build/bin/libocaml_orm_c.dll")"
+              export OCAML_ORM_DYLIB_TEST_PATH="$(cygpath -w "$PWD/build/bin/libocaml_orm_c.dll")"
             else
               export OCAML_ORM_DYLIB_TEST_PATH="$PWD/build/bin/libocaml_orm_c.dll"
             fi
+            export OCAML_ORM_LIB_PATH="$OCAML_ORM_DYLIB_TEST_PATH"
           else
             export OCAML_ORM_DYLIB_TEST_PATH="$PWD/build/lib/libocaml_orm_c.so"
           fi

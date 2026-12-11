@@ -45,6 +45,12 @@ exit /b %errorlevel%
 :test
 call :test_c
 if errorlevel 1 exit /b 1
+if exist "%CD%\%BUILD_DIR%\bin\libocaml_orm_c.dll" (
+  set "OCAML_ORM_DYLIB_TEST_PATH=%CD%\%BUILD_DIR%\bin\libocaml_orm_c.dll"
+) else if exist "%CD%\%BUILD_DIR%\bin\ocaml_orm_c.dll" (
+  set "OCAML_ORM_DYLIB_TEST_PATH=%CD%\%BUILD_DIR%\bin\ocaml_orm_c.dll"
+)
+if not "%OCAML_ORM_DYLIB_TEST_PATH%"=="" set "OCAML_ORM_LIB_PATH=%OCAML_ORM_DYLIB_TEST_PATH%"
 opam exec -- dune runtest --force
 exit /b %errorlevel%
 

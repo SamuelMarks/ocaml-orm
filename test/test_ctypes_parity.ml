@@ -11,7 +11,7 @@ open Ocaml_orm_test_support
 let test_ctypes_loader_and_enums ctx =
   let module C = Ocaml_orm_ctypes in
   (* Exercise `_open_lib` with empty env, non-existent candidate, and valid dylib path. *)
-  let dylib_path =
+  let raw_dylib_path =
     match Sys.getenv_opt "OCAML_ORM_DYLIB_TEST_PATH" with
     | Some p when String.length p > 0 -> p
     | _ ->
@@ -25,6 +25,11 @@ let test_ctypes_loader_and_enums ctx =
         in
         Option.value ~default:"../../../build/lib/libocaml_orm_c.dylib"
           (List.find_opt Sys.file_exists candidates)
+  in
+  let dylib_path =
+    if Sys.win32 then
+      String.map (fun c -> if c = '/' then '\\' else c) raw_dylib_path
+    else raw_dylib_path
   in
   Unix.putenv "OCAML_ORM_C_LIB_PATH" "";
   Unix.putenv "OCAML_ORM_LIB_PATH" "";

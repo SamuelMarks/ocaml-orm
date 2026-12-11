@@ -44,6 +44,20 @@ let rec rm_rf (path : string) : unit =
       Unix.rmdir path)
     else Sys.remove path
 
+(** Spawns an external CLI executable directly without a shell and returns its exit code.
+    @param exe Path to executable binary.
+    @param args Command-line arguments excluding [argv.(0)].
+    @return Subprocess exit status code. *)
+let run_exe_quiet (exe : string) (args : string list) : int =
+  let null_dev = if Sys.win32 then "NUL" else "/dev/null" in
+  let null_fd = Unix.openfile null_dev [ Unix.O_WRONLY ] 0o666 in
+  let argv = Array.of_list (exe :: args) in
+  let pid = Unix.create_process exe argv Unix.stdin null_fd null_fd in
+  Unix.close null_fd;
+  match snd (Unix.waitpid [] pid) with
+  | Unix.WEXITED code -> code
+  | Unix.WSIGNALED _ | Unix.WSTOPPED _ -> 128
+
 (** Compiles a generated `(ml_src, mli_src)` pair with `ocamlc` under strictest
     warnings (`+A-4-40-42-44 -warn-error +A-4-40-42-44`) AND audits 100% doc
     coverage via {!Check_doc_coverage}.
@@ -68,12 +82,25 @@ let verify_generated_pair ctx tmp stem (ml_src, mli_src) =
     (List.length gaps_mli);
   Test_runner.assert_int_eq ctx (stem ^ ".ml 100% doc") 0 (List.length gaps_ml);
 
-  let objs_dir = "../lib/.ocaml_orm.objs/byte" in
+  let objs_dir =
+    Filename.concat Filename.parent_dir_name
+      (Filename.concat "lib" (Filename.concat ".ocaml_orm.objs" "byte"))
+  in
   let cmd =
-    Printf.sprintf
-      "ocamlc -c -I %s -I %s -w +A-4-40-42-44 -warn-error +A-4-40-42-44 %s %s"
-      (Filename.quote objs_dir) (Filename.quote tmp) (Filename.quote mli_path)
-      (Filename.quote ml_path)
+    Filename.quote_command "ocamlc"
+      [
+        "-c";
+        "-I";
+        objs_dir;
+        "-I";
+        tmp;
+        "-w";
+        "+A-4-40-42-44";
+        "-warn-error";
+        "+A-4-40-42-44";
+        mli_path;
+        ml_path;
+      ]
   in
   let rc = Sys.command cmd in
   Test_runner.assert_int_eq ctx ("ocamlc strict compile " ^ stem) 0 rc
@@ -352,10 +379,12 @@ let test_cli_args_runner_and_main ctx =
   Unix.close saved_stdin;
 
   (* Execute real bin/main.exe subprocess (both >=2 argv and 1 argv) so bin/main.ml is 100% covered *)
-  let quiet_redir = if Sys.win32 then " >NUL 2>&1" else " >/dev/null 2>&1" in
-  let main_exe_q = Filename.quote "../bin/main.exe" in
-  let main_rc_ok = Sys.command (main_exe_q ^ " --version" ^ quiet_redir) in
-  let main_rc_empty = Sys.command (main_exe_q ^ quiet_redir) in
+  let main_exe =
+    Filename.concat Filename.parent_dir_name
+      (Filename.concat "bin" "main.exe")
+  in
+  let main_rc_ok = run_exe_quiet main_exe [ "--version" ] in
+  let main_rc_empty = run_exe_quiet main_exe [] in
   Test_runner.assert_int_eq ctx "bin/main.exe --version" 0 main_rc_ok;
   Test_runner.assert_int_eq ctx "bin/main.exe no args -> 2" 2 main_rc_empty;
 

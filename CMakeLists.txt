@@ -203,7 +203,7 @@ target_include_directories(ocaml_orm_c_obj
   PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/src/c"
 )
-target_compile_definitions(ocaml_orm_c_obj PRIVATE OCAML_ORM_BUILDING_DLL C_ORM_TEST_ALLOCATOR)
+target_compile_definitions(ocaml_orm_c_obj PRIVATE C_ORM_TEST_ALLOCATOR)
 target_compile_options(ocaml_orm_c_obj PRIVATE ${OCAML_ORM_C89_FLAGS} ${OCAML_ORM_COV_COMPILE_FLAGS})
 target_link_libraries(ocaml_orm_c_obj PUBLIC c-orm)
 
@@ -215,12 +215,27 @@ set_target_properties(ocaml_orm_c_static PROPERTIES OUTPUT_NAME "ocaml_orm_c")
 target_include_directories(ocaml_orm_c_static PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_link_libraries(ocaml_orm_c_static PUBLIC c-orm ${OCAML_ORM_COV_LINK_FLAGS})
 
-# 2. Shared library (.dylib / .so / .dll) for optional ocaml-orm.ctypes dlopen
-add_library(ocaml_orm_c_shared SHARED $<TARGET_OBJECTS:ocaml_orm_c_obj>)
+# 2. Shared library (.dylib / .so / .dll) for optional ocaml-orm.ctypes dlopen.
+# Compile facade sources directly with OCAML_ORM_SHARED + OCAML_ORM_BUILDING_DLL so
+# OCAML_ORM_EXPORT expands to __declspec(dllexport) in the Windows PE export table,
+# and omit gcovr --coverage flags here so CTest coverage only measures ocaml_orm_c_obj.
+add_library(ocaml_orm_c_shared SHARED ${OCAML_ORM_FACADE_SOURCES})
 set_target_properties(ocaml_orm_c_shared PROPERTIES OUTPUT_NAME "ocaml_orm_c")
-target_compile_definitions(ocaml_orm_c_shared PUBLIC OCAML_ORM_SHARED)
-target_include_directories(ocaml_orm_c_shared PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
-target_link_libraries(ocaml_orm_c_shared PUBLIC c-orm ${OCAML_ORM_COV_LINK_FLAGS})
+target_include_directories(ocaml_orm_c_shared
+  PUBLIC
+    "${CMAKE_CURRENT_SOURCE_DIR}/include"
+  PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/c"
+)
+target_compile_definitions(ocaml_orm_c_shared
+  PUBLIC
+    OCAML_ORM_SHARED
+  PRIVATE
+    OCAML_ORM_BUILDING_DLL
+    C_ORM_TEST_ALLOCATOR
+)
+target_compile_options(ocaml_orm_c_shared PRIVATE ${OCAML_ORM_C89_FLAGS})
+target_link_libraries(ocaml_orm_c_shared PUBLIC c-orm)
 if(UNIX AND NOT APPLE)
   target_link_options(ocaml_orm_c_shared PRIVATE -Wl,-Bsymbolic)
 endif()

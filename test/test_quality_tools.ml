@@ -44,19 +44,19 @@ let rec rm_rf path =
         Unix.rmdir path)
       else Unix.unlink path
 
-(** Runs an external CLI binary quietly and returns its exit code.
+(** Spawns an external CLI binary directly without a shell and returns its exit code.
     @param exe Path to executable.
     @param args Argument list.
     @return Subprocess exit status. *)
 let run_exe exe args =
-  let quoted_args =
-    match args with
-    | [] -> ""
-    | _ -> " " ^ String.concat " " (List.map Filename.quote args)
-  in
-  let quiet_redir = if Sys.win32 then " >NUL 2>&1" else " >/dev/null 2>&1" in
-  let cmd = Filename.quote exe ^ quoted_args ^ quiet_redir in
-  Sys.command cmd
+  let null_dev = if Sys.win32 then "NUL" else "/dev/null" in
+  let null_fd = Unix.openfile null_dev [ Unix.O_WRONLY ] 0o666 in
+  let argv = Array.of_list (exe :: args) in
+  let pid = Unix.create_process exe argv Unix.stdin null_fd null_fd in
+  Unix.close null_fd;
+  match snd (Unix.waitpid [] pid) with
+  | Unix.WEXITED code -> code
+  | Unix.WSIGNALED _ | Unix.WSTOPPED _ -> 128
 
 (** Exercises every assertion helper and PRNG path in [Test_runner].
     @param ctx Outer test assertion context.
@@ -224,6 +224,7 @@ let test_check_coverage ctx =
       ^ "<line hits=\"1\" branch=\"true\" condition-coverage=\"50% (1/2)\"/>"
       ^ "<line number=\"3\" hits=\"2\" branch=\"false\"/>"
       ^ "</lines></class>"
+      ^ "<class filename=\"lib\\b_win.ml\" line-rate=\"1.0\"/>"
       ^ "<class filename=\"lib/b.ml\" line-rate=\"not_float\"/>"
       ^ "<class filename=\"lib/c.ml\"/>"
       ^ "<class filename=\"unterminated_quote"
@@ -246,6 +247,7 @@ let test_check_coverage ctx =
       ^ "lib/ok2.ml 100 %\x0a"
       ^ "none 0/0 lib/ok3.ml\x0a"
       ^ "75.00% 3/4 lib/bad.ml\x0a"
+      ^ "100.00% 2/2 lib\\ok_win.ml\x0a"
       ^ "100.00% 5/5 other/ignored.ml\x0a" )
   in
   Test_runner.assert_int_eq ctx "1 summary gap" 1 (List.length sum_gaps);
@@ -284,7 +286,7 @@ let test_check_coverage ctx =
   let gaps_no_sum =
     Check_coverage.check_all_modules_instrumented
       ~target_dirs:[ libd; Filename.concat tmp "no_such_dir" ]
-      (Printf.sprintf "<class filename=%S/>" m_cov)
+      (Printf.sprintf "<class filename=\x22%s\x22/>" m_cov)
   in
   Test_runner.assert_int_eq ctx "off1+off2+off3+flat+sum+miss" 6
     (List.length gaps_no_sum);
@@ -297,7 +299,7 @@ let test_check_coverage ctx =
   let gaps_with_sum =
     Check_coverage.check_all_modules_instrumented ~summary_content:summary_str
       ~target_dirs:[ libd; m_cov ]
-      (Printf.sprintf "<class filename=%S/>" m_cov)
+      (Printf.sprintf "<class filename=\x22%s\x22/>" m_cov)
   in
   Test_runner.assert_int_eq ctx "off1+off2+off3+miss" 4
     (List.length gaps_with_sum);
@@ -823,37 +825,40 @@ let test_check_doc_coverage_and_clis ctx =
   let c_xml = Filename.concat clean_dir "cov.xml" in
   write_text c_xml
     (Printf.sprintf
-       "<coverage line-rate=\"1.0\" branch-rate=\"1.0\"><class filename=%S line-rate=\"1.0\"/></coverage>"
+       "<coverage line-rate=\"1.0\" branch-rate=\"1.0\"><class filename=\x22%s\x22 line-rate=\"1.0\"/></coverage>"
        c_ml);
   let c_readme = Filename.concat clean_dir "README.md" in
   write_text c_readme "# R\x0a";
 
+  let tools_dir = Filename.concat Filename.parent_dir_name "tools" in
+  let doc_cli = Filename.concat tools_dir "check_doc_coverage_cli.exe" in
+  let cov_cli = Filename.concat tools_dir "check_coverage_cli.exe" in
+  let unsafe_cli = Filename.concat tools_dir "check_no_unsafe_cli.exe" in
+  let shields_cli = Filename.concat tools_dir "update_shields_cli.exe" in
+
   Test_runner.assert_int_eq ctx "doc cli 0 args" 0
-    (run_exe "../tools/check_doc_coverage_cli.exe" []);
+    (run_exe doc_cli []);
   Test_runner.assert_int_eq ctx "doc cli 1 arg" 0
-    (run_exe "../tools/check_doc_coverage_cli.exe" [ clean_dir ]);
+    (run_exe doc_cli [ clean_dir ]);
   Test_runner.assert_int_eq ctx "doc cli missing path -> 2" 2
-    (run_exe "../tools/check_doc_coverage_cli.exe"
-       [ Filename.concat tmp "no_such_dir" ]);
+    (run_exe doc_cli [ Filename.concat tmp "no_such_dir" ]);
 
   Test_runner.assert_int_eq ctx "cov cli 0 args" 2
-    (run_exe "../tools/check_coverage_cli.exe" []);
+    (run_exe cov_cli []);
   Test_runner.assert_int_eq ctx "cov cli args" 0
-    (run_exe "../tools/check_coverage_cli.exe"
-       [ c_xml; "--dirs"; clean_dir ]);
+    (run_exe cov_cli [ c_xml; "--dirs"; clean_dir ]);
 
   Test_runner.assert_int_eq ctx "unsafe cli 0 args" 0
-    (run_exe "../tools/check_no_unsafe_cli.exe" []);
+    (run_exe unsafe_cli []);
   Test_runner.assert_int_eq ctx "unsafe cli 1 arg" 0
-    (run_exe "../tools/check_no_unsafe_cli.exe" [ clean_dir ]);
+    (run_exe unsafe_cli [ clean_dir ]);
   Test_runner.assert_int_eq ctx "unsafe cli bad flag -> 2" 2
-    (run_exe "../tools/check_no_unsafe_cli.exe" [ "--unknown-flag" ]);
+    (run_exe unsafe_cli [ "--unknown-flag" ]);
 
   Test_runner.assert_int_eq ctx "shields cli 0 args" 2
-    (run_exe "../tools/update_shields_cli.exe" []);
+    (run_exe shields_cli []);
   Test_runner.assert_int_eq ctx "shields cli args" 0
-    (run_exe "../tools/update_shields_cli.exe"
-       [ "--readme"; c_readme; "--doc-dirs"; clean_dir ]);
+    (run_exe shields_cli [ "--readme"; c_readme; "--doc-dirs"; clean_dir ]);
 
   rm_rf tmp
 
