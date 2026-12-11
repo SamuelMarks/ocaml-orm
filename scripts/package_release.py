@@ -150,7 +150,7 @@ def write_archive(stage_dir: Path, bundle_name: str, out_dir: Path, fmt: str) ->
         ) as zf:
             for item in sorted(root_entry.rglob("*")):
                 if item.is_file():
-                    zf.write(item, arcname=str(item.relative_to(stage_dir)))
+                    zf.write(item, arcname=item.relative_to(stage_dir).as_posix())
         return archive_path
 
     archive_path = out_dir / f"{bundle_name}.tar.gz"
@@ -293,6 +293,7 @@ def package_source_bundle(
                 if fn.endswith((".coverage", ".pyc", ".DS_Store")) or fn in {
                     "coverage.xml",
                     "coverage.summary",
+                    "UNDERCOVERED.md",
                     ".coverage",
                 }:
                     continue

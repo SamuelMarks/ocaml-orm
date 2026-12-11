@@ -12,7 +12,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-static long g_stub_arena[65536];
+static size_t g_stub_arena[65536];
 static size_t g_stub_arena_pos = 0;
 
 /**
@@ -24,13 +24,13 @@ static size_t g_stub_arena_pos = 0;
  */
 static void *stub_test_calloc(size_t nmemb, size_t sz) {
   size_t bytes = (nmemb ? nmemb : 1u) * (sz ? sz : 1u);
-  size_t words = (bytes + sizeof(long) - 1u) / sizeof(long);
+  size_t words = (bytes + sizeof(size_t) - 1u) / sizeof(size_t);
   void *ptr;
   if (g_stub_arena_pos + words > (sizeof(g_stub_arena) / sizeof(g_stub_arena[0]))) {
     g_stub_arena_pos = 0;
   }
   ptr = &g_stub_arena[g_stub_arena_pos];
-  memset(ptr, 0, words * sizeof(long));
+  memset(ptr, 0, words * sizeof(size_t));
   g_stub_arena_pos += words;
   return ptr;
 }

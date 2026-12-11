@@ -271,10 +271,15 @@ def test_check_enum_returns_clang_all_branches(
         ["-x", "c"], platform_name="linux", dep_dirs=[str(inc_dir)]
     )
     assert f"-I{inc_dir}" in enriched_linux
+    fake_sdk = tmp_path / "MacOSX.sdk"
+    fake_sdk.mkdir()
+    monkeypatch.setattr(subprocess, "check_output", lambda *_a, **_kw: f"{fake_sdk}\n")
     enriched_darwin = check_enum_returns_clang.enrich_compile_args(
         ["-x", "c"], platform_name="darwin", dep_dirs=[]
     )
     assert "-x" in enriched_darwin
+    assert "-isysroot" in enriched_darwin
+    assert str(fake_sdk) in enriched_darwin
 
     def fail_xcrun(*_a: Any, **_kw: Any) -> str:
         """Simulate missing ``xcrun`` binary on macOS.
@@ -545,6 +550,29 @@ def test_generate_undercovered_all_branches(
     )
     assert f"-I{extra_inc}" in args_linux
 
+    fake_doc_sdk = tmp_path / "MacOSX_doc.sdk"
+    fake_doc_sdk.mkdir()
+    monkeypatch.setattr(
+        subprocess, "check_output", lambda *_a, **_kw: f"{fake_doc_sdk}\n"
+    )
+    args_darwin_ok = generate_undercovered.build_clang_doc_args(
+        ocaml_inc="/tmp", extra_inc_dirs=[], platform_name="darwin"
+    )
+    assert "-isysroot" in args_darwin_ok
+    assert str(fake_doc_sdk) in args_darwin_ok
+    assert generate_undercovered.detect_ocaml_inc("/fallback/ocaml") == str(
+        fake_doc_sdk
+    )
+
+    monkeypatch.setattr(subprocess, "check_output", lambda *_a, **_kw: "")
+    args_darwin_empty = generate_undercovered.build_clang_doc_args(
+        ocaml_inc="/tmp", extra_inc_dirs=[], platform_name="darwin"
+    )
+    assert "-isysroot" not in args_darwin_empty
+    assert (
+        generate_undercovered.detect_ocaml_inc("/fallback/ocaml") == "/fallback/ocaml"
+    )
+
     def fail_cmd(*_a: Any, **_kw: Any) -> str:
         """Simulate missing external tool (`xcrun` / `ocamlc`).
 
@@ -657,10 +685,13 @@ def test_generate_undercovered_all_branches(
     assert "- [ ]" in report_bad.read_text(encoding="utf-8")
 
 
-def test_package_release_all_branches(tmp_path: Path) -> None:
+def test_package_release_all_branches(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Exercise binary tar.gz/zip bundling, source tar.gz bundling, SHA-256 sidecars, and failure paths.
 
     @param tmp_path Pytest temporary directory fixture.
+    @param monkeypatch Pytest monkeypatch fixture for cross-OS subprocess stubs.
     @return ``None``.
     """
     repo = tmp_path / "repo"
@@ -671,6 +702,46 @@ def test_package_release_all_branches(tmp_path: Path) -> None:
     (repo / "coverage.xml").write_text("<skip/>", encoding="utf-8")
     (repo / "build_tmp").mkdir()
     (repo / "build_tmp" / "junk.o").write_bytes(b"0")
+
+    def fake_smoke_check_output(cmd: list[str], **_kw: Any) -> str:
+        """Cross-platform stand-in for executing staged CLI binaries during unit tests.
+
+        @param cmd Command and argument vector passed to ``subprocess.check_output``.
+        @param _kw Additional keyword options (such as ``text=True``).
+        @return Simulated stdout payload for ``--version`` and ``--help``.
+        """
+        exe_name = Path(cmd[0]).name
+        flag = cmd[1] if len(cmd) > 1 else ""
+        if exe_name == "bad_ver":
+            return "wrong\n"
+        if exe_name == "bad_help":
+            return "ocaml-orm 0.1.0\n" if flag == "--version" else "bad\n"
+        if flag == "--version":
+            return "ocaml-orm 0.1.0\n"
+        return "Usage: ocaml-orm <cmd>\n"
+
+    def fake_build_check_call(cmd: list[str], **_kw: Any) -> int:
+        """Cross-platform stand-in for ``python -m build`` wheel/sdist invocation.
+
+        @param cmd Command and argument vector passed to ``subprocess.check_call``.
+        @param _kw Additional keyword options.
+        @return Exit code ``0``.
+        """
+        if Path(cmd[0]).name.startswith("noop_py"):
+            return 0
+        out_idx = cmd.index("--outdir") + 1
+        target_out = Path(cmd[out_idx])
+        (target_out / "ocaml_orm_tools-0.1.0-py3-none-any.whl").write_text(
+            "whl\n", encoding="utf-8"
+        )
+        (target_out / "ocaml_orm_tools-0.1.0.tar.gz").write_text(
+            "tgz\n", encoding="utf-8"
+        )
+        (target_out / "notes.txt").write_text("skip\n", encoding="utf-8")
+        return 0
+
+    monkeypatch.setattr(subprocess, "check_output", fake_smoke_check_output)
+    monkeypatch.setattr(subprocess, "check_call", fake_build_check_call)
 
     # Missing CLI binary raises FileNotFoundError -> run returns 1
     out_dir = tmp_path / "dist"
@@ -690,7 +761,7 @@ def test_package_release_all_branches(tmp_path: Path) -> None:
         == 1
     )
 
-    # Create working POSIX fake CLI binary + CMake libs + installed OCaml SDK
+    # Create fake CLI binary + CMake libs + installed OCaml SDK
     bin_install = repo / "_build" / "install" / "default" / "bin"
     sdk_install = repo / "_build" / "install" / "default" / "lib" / "ocaml-orm"
     bin_install.mkdir(parents=True)
@@ -698,13 +769,7 @@ def test_package_release_all_branches(tmp_path: Path) -> None:
     (sdk_install / "META").write_text('version = "0.1.0"\n', encoding="utf-8")
 
     cli_bin = bin_install / "ocaml-orm"
-    cli_bin.write_text(
-        "#!/bin/sh\n"
-        'if [ "$1" = "--version" ]; then echo "ocaml-orm 0.1.0"; exit 0; fi\n'
-        'if [ "$1" = "--help" ]; then echo "Usage: ocaml-orm <cmd>"; exit 0; fi\n'
-        "exit 2\n",
-        encoding="utf-8",
-    )
+    cli_bin.write_bytes(b"ELF_STUB")
     cli_bin.chmod(cli_bin.stat().st_mode | stat.S_IXUSR)
 
     build_dir = repo / "build"
@@ -804,9 +869,7 @@ def test_package_release_all_branches(tmp_path: Path) -> None:
     (repo / "pyproject.toml").write_text(
         '[project]\nname = "demo"\nversion = "0.1.0"\n', encoding="utf-8"
     )
-    noop_py = tmp_path / "noop_py.sh"
-    noop_py.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
-    noop_py.chmod(0o755)
+    noop_py = tmp_path / "noop_py"
     with pytest.raises(RuntimeError):
         package_release.package_python_distributions(
             repo, out_dir, python_exe=str(noop_py)
@@ -814,38 +877,26 @@ def test_package_release_all_branches(tmp_path: Path) -> None:
 
     (repo / "scripts").mkdir()
     (repo / "scripts" / "__init__.py").write_text('"""Pkg."""\n', encoding="utf-8")
-    fake_build_py = tmp_path / "fake_build_py.sh"
-    fake_build_py.write_text(
-        "#!/bin/sh\n"
-        'while [ "$#" -gt 0 ]; do\n'
-        '  if [ "$1" = "--outdir" ]; then OUT="$2"; shift 2; else shift; fi\n'
-        "done\n"
-        'echo "whl" > "$OUT/ocaml_orm_tools-0.1.0-py3-none-any.whl"\n'
-        'echo "tgz" > "$OUT/ocaml_orm_tools-0.1.0.tar.gz"\n'
-        'echo "skip" > "$OUT/notes.txt"\n',
-        encoding="utf-8",
-    )
-    fake_build_py.chmod(0o755)
-    orig_exec = sys.executable
-    try:
-        sys.executable = str(fake_build_py)
-        assert (
-            package_release.run(
-                [
-                    "--mode",
-                    "python",
-                    "--version",
-                    "v0.1.0",
-                    "--repo-root",
-                    str(repo),
-                    "--out-dir",
-                    str(out_dir),
-                ]
-            )
-            == 0
+    fake_build_py = tmp_path / "fake_build_py"
+    monkeypatch.setattr(sys, "executable", str(fake_build_py))
+    assert (
+        package_release.run(
+            [
+                "--mode",
+                "python",
+                "--version",
+                "v0.1.0",
+                "--repo-root",
+                str(repo),
+                "--out-dir",
+                str(out_dir),
+            ]
         )
-    finally:
-        sys.executable = orig_exec
+        == 0
+    )
+    monkeypatch.setattr(
+        sys, "executable", sys.__dict__.get("_base_executable", sys.executable)
+    )
     assert (out_dir / "ocaml_orm_tools-0.1.0-py3-none-any.whl").is_file()
     assert (out_dir / "ocaml_orm_tools-0.1.0-py3-none-any.whl.sha256").is_file()
 
@@ -897,17 +948,10 @@ def test_package_release_all_branches(tmp_path: Path) -> None:
 
     # Smoke test error branches (--version bad prefix and --help bad banner)
     bad_ver_bin = tmp_path / "bad_ver"
-    bad_ver_bin.write_text("#!/bin/sh\necho 'wrong'\n", encoding="utf-8")
-    bad_ver_bin.chmod(0o755)
     with pytest.raises(RuntimeError):
         package_release.smoke_test_binary(bad_ver_bin)
 
     bad_help_bin = tmp_path / "bad_help"
-    bad_help_bin.write_text(
-        '#!/bin/sh\nif [ "$1" = "--version" ]; then echo "ocaml-orm 0.1.0"; else echo "bad"; fi\n',
-        encoding="utf-8",
-    )
-    bad_help_bin.chmod(0o755)
     with pytest.raises(RuntimeError):
         package_release.smoke_test_binary(bad_help_bin)
 

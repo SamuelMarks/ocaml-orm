@@ -2,13 +2,7 @@
 
 OPAM_ROOT ?= $(CURDIR)/_opam/opam-root
 OPAM_SWITCH ?= default
-ifneq ($(wildcard $(OPAM_ROOT)/$(OPAM_SWITCH)),)
-  OPAM_ENV = OPAMROOT="$(OPAM_ROOT)" OPAMSWITCH="$(OPAM_SWITCH)"
-  OPAM_EXEC = $(OPAM_ENV) opam exec --root="$(OPAM_ROOT)" --switch="$(OPAM_SWITCH)" --
-else
-  OPAM_ENV =
-  OPAM_EXEC = opam exec --
-endif
+OPAM_EXEC ?= $(CURDIR)/scripts/opam_exec.sh
 
 BUILD_DIR ?= build
 COV_C_DIR ?= build_cov
@@ -148,5 +142,5 @@ package: build
 	python3 scripts/package_release.py --mode source --version v0.1.0-local --repo-root . --out-dir dist
 
 clean:
-	$(OPAM_EXEC) dune clean || true
-	rm -rf "$(BUILD_DIR)" "$(COV_C_DIR)" "$(ASAN_C_DIR)" dist _coverage coverage.xml coverage.summary .coverage bisect*.coverage
+	@if [ -d "_build" ]; then $(OPAM_EXEC) dune clean || true; fi
+	rm -rf "$(BUILD_DIR)" "$(COV_C_DIR)" "$(ASAN_C_DIR)" dist _coverage coverage.xml coverage.summary UNDERCOVERED.md ocaml-orm.install .coverage bisect*.coverage

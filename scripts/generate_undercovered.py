@@ -22,8 +22,11 @@ from scripts.libclang_loader import configure_libclang
 
 UPSTREAM_C_ORM_INCLUDE_CANDIDATES: tuple[str, ...] = (
     "../c-orm/include",
+    "../cdd-c/include",
     "build/_deps/c_orm_upstream-src/include",
+    "build/_deps/cdd_c-src/include",
     "build_cov/_deps/c_orm_upstream-src/include",
+    "build_cov/_deps/cdd_c-src/include",
 )
 
 

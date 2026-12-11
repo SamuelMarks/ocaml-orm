@@ -498,6 +498,11 @@ static ocaml_orm_error_t wl_ast(void) {
     rc = ocaml_orm_ast_new_select("u_t", "", &sub);
   }
   if (rc == OCAML_ORM_OK) {
+    rc = ocaml_orm_ast_new_select(big4090, big4090, &q);
+  }
+  if (rc == OCAML_ORM_OK) {
+    (void)ocaml_orm_ast_free(q);
+    q = NULL;
     rc = ocaml_orm_ast_new_select("u_t", "u", &q);
   }
   if (rc == OCAML_ORM_OK) {
@@ -545,13 +550,16 @@ static ocaml_orm_error_t wl_ast(void) {
     rc = ocaml_orm_ast_where_raw(q, 1, big4090);
   }
   if (rc == OCAML_ORM_OK) {
+    rc = ocaml_orm_ast_add_group_by(q, big4090);
+  }
+  if (rc == OCAML_ORM_OK) {
     rc = ocaml_orm_ast_set_having(q, big4090);
   }
   if (rc == OCAML_ORM_OK) {
     rc = ocaml_orm_ast_set_limit_offset(q, 5, 1);
   }
   if (rc == OCAML_ORM_OK) {
-    rc = ocaml_orm_ast_add_cte(q, "cte_u", sub);
+    rc = ocaml_orm_ast_add_cte(q, big4090, sub);
   }
   if (rc == OCAML_ORM_OK) {
     rc = ocaml_orm_ast_add_union(q, sub, 1);

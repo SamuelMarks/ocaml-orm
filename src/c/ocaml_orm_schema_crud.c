@@ -2227,7 +2227,8 @@ ocaml_orm_schema_find_all(ocaml_orm_db_t *db, const ocaml_orm_schema_t *schema,
     return rc;
   }
   memset(&arr, 0, sizeof(arr));
-  crc = c_orm_find_all(db->raw, &schema->meta, &arr);
+  crc = c_orm_select_raw(db->raw, schema->meta.query_select_all, &schema->meta,
+                         &arr);
   if (crc != C_ORM_OK) {
     return ocaml_orm_map_err(crc);
   }

@@ -12,6 +12,7 @@ _coverage/
 .coverage.*
 coverage.xml
 coverage.summary
+UNDERCOVERED.md
 *.gcda
 *.gcno
 *.gcov

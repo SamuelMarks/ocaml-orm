@@ -92,6 +92,27 @@ ast_append_projection(ocaml_orm_ast_t *ast, const char *expr) {
 }
 
 /**
+ * @brief Duplicates a NUL-terminated string into `arena` so AST node pointers
+ * outlive caller stack frames and OCaml FFI string buffers.
+ * @param[in,out] arena Destination query arena.
+ * @param[in] src Source NUL-terminated string.
+ * @param[out] out_copy Receives arena-owned string copy.
+ * @return `C_ORM_OK` on success, or `C_ORM_ERROR_MEMORY`.
+ */
+static OCAML_ORM_NO_DISCARD c_orm_error_t
+ast_arena_strdup(c_orm_arena_t *arena, const char *src, const char **out_copy) {
+  size_t len = strlen(src) + 1u;
+  char *buf = NULL;
+  c_orm_error_t crc = c_orm_arena_alloc(arena, len, (void **)&buf);
+  if (crc != C_ORM_OK) {
+    return crc;
+  }
+  memcpy(buf, src, len);
+  *out_copy = buf;
+  return C_ORM_OK;
+}
+
+/**
  * @brief Attaches `cond` to `ast->q` via `where` (if first predicate),
  * `or_where`, or `and_where`.
  * @param[in,out] ast Active AST handle.
@@ -144,7 +165,15 @@ ocaml_orm_ast_new_select(const char *table_name, const char *alias,
   crc = a->q->select_(a->q, "*");
   if (crc == C_ORM_OK && table_name[0] != '\0') {
     if (alias[0] != '\0') {
-      crc = a->q->from_alias(a->q, table_name, alias);
+      const char *tbl_c = NULL;
+      const char *ali_c = NULL;
+      crc = ast_arena_strdup(a->q->arena, table_name, &tbl_c);
+      if (crc == C_ORM_OK) {
+        crc = ast_arena_strdup(a->q->arena, alias, &ali_c);
+      }
+      if (crc == C_ORM_OK) {
+        crc = a->q->from_alias(a->q, tbl_c, ali_c);
+      }
     } else {
       crc = a->q->from(a->q, table_name);
     }
@@ -563,6 +592,8 @@ OCAML_ORM_EXPORT OCAML_ORM_NO_DISCARD ocaml_orm_error_t ocaml_orm_ast_where_cmp(
   c_orm_ast_node_t *lhs = NULL;
   c_orm_ast_node_t *rhs = NULL;
   c_orm_ast_node_t *cond = NULL;
+  const char *val_c = NULL;
+  const char *op_c = NULL;
   c_orm_error_t crc;
   ocaml_orm_error_t rc = ast_check(ast);
   if (rc != OCAML_ORM_OK) {
@@ -576,10 +607,16 @@ OCAML_ORM_EXPORT OCAML_ORM_NO_DISCARD ocaml_orm_error_t ocaml_orm_ast_where_cmp(
   }
   crc = ast->q->col(ast->q, col, &lhs);
   if (crc == C_ORM_OK) {
-    crc = ast->q->lit(ast->q, val_str, is_string_lit ? 1 : 0, &rhs);
+    crc = ast_arena_strdup(ast->q->arena, val_str, &val_c);
   }
   if (crc == C_ORM_OK) {
-    crc = ast->q->op(ast->q, op_str, lhs, rhs, &cond);
+    crc = ast->q->lit(ast->q, val_c, is_string_lit ? 1 : 0, &rhs);
+  }
+  if (crc == C_ORM_OK) {
+    crc = ast_arena_strdup(ast->q->arena, op_str, &op_c);
+  }
+  if (crc == C_ORM_OK) {
+    crc = ast->q->op(ast->q, op_c, lhs, rhs, &cond);
   }
   if (crc != C_ORM_OK) {
     return ocaml_orm_map_err(crc);
@@ -604,6 +641,7 @@ ocaml_orm_ast_where_cmp_decimal(ocaml_orm_ast_t *ast, int is_or,
   c_orm_ast_node_t *lhs = NULL;
   c_orm_ast_node_t *rhs = NULL;
   c_orm_ast_node_t *cond = NULL;
+  const char *op_c = NULL;
   c_orm_error_t crc;
   ocaml_orm_error_t rc = ast_check(ast);
   if (rc != OCAML_ORM_OK) {
@@ -624,7 +662,10 @@ ocaml_orm_ast_where_cmp_decimal(ocaml_orm_ast_t *ast, int is_or,
     crc = ast->q->lit_decimal(ast->q, &cdec, &rhs);
   }
   if (crc == C_ORM_OK) {
-    crc = ast->q->op(ast->q, op_str, lhs, rhs, &cond);
+    crc = ast_arena_strdup(ast->q->arena, op_str, &op_c);
+  }
+  if (crc == C_ORM_OK) {
+    crc = ast->q->op(ast->q, op_c, lhs, rhs, &cond);
   }
   if (crc != C_ORM_OK) {
     return ocaml_orm_map_err(crc);
@@ -658,8 +699,8 @@ static OCAML_ORM_NO_DISCARD ocaml_orm_error_t ast_fmt_i64(int64_t v,
 OCAML_ORM_EXPORT OCAML_ORM_NO_DISCARD ocaml_orm_error_t
 ocaml_orm_ast_where_between_i64(ocaml_orm_ast_t *ast, int is_or,
                                 const char *col, int64_t low, int64_t high) {
-  char low_s[32];
-  char high_s[32];
+  const char *col_c = NULL;
+  char *bounds = NULL;
   c_orm_ast_node_t *cond = NULL;
   c_orm_error_t crc;
   ocaml_orm_error_t rc = ast_check(ast);
@@ -672,9 +713,15 @@ ocaml_orm_ast_where_between_i64(ocaml_orm_ast_t *ast, int is_or,
   if (col[0] == '\0') {
     return OCAML_ORM_ERROR_VALIDATION;
   }
-  (void)ast_fmt_i64(low, low_s);
-  (void)ast_fmt_i64(high, high_s);
-  crc = ast->q->between(ast->q, col, low_s, high_s, 0, &cond);
+  crc = ast_arena_strdup(ast->q->arena, col, &col_c);
+  if (crc == C_ORM_OK) {
+    crc = c_orm_arena_alloc(ast->q->arena, 64u, (void **)&bounds);
+  }
+  if (crc == C_ORM_OK) {
+    (void)ast_fmt_i64(low, bounds);
+    (void)ast_fmt_i64(high, bounds + 32);
+    crc = ast->q->between(ast->q, col_c, bounds, bounds + 32, 0, &cond);
+  }
   if (crc != C_ORM_OK) {
     return ocaml_orm_map_err(crc);
   }
@@ -881,6 +928,8 @@ OCAML_ORM_EXPORT OCAML_ORM_NO_DISCARD ocaml_orm_error_t ocaml_orm_ast_add_join(
  */
 OCAML_ORM_EXPORT OCAML_ORM_NO_DISCARD ocaml_orm_error_t
 ocaml_orm_ast_add_group_by(ocaml_orm_ast_t *ast, const char *cols_csv) {
+  const char *cols_c = NULL;
+  c_orm_error_t crc;
   ocaml_orm_error_t rc = ast_check(ast);
   if (rc != OCAML_ORM_OK) {
     return rc;
@@ -891,7 +940,11 @@ ocaml_orm_ast_add_group_by(ocaml_orm_ast_t *ast, const char *cols_csv) {
   if (cols_csv[0] == '\0') {
     return OCAML_ORM_ERROR_VALIDATION;
   }
-  return ocaml_orm_map_err(ast->q->group_by(ast->q, cols_csv));
+  crc = ast_arena_strdup(ast->q->arena, cols_csv, &cols_c);
+  if (crc == C_ORM_OK) {
+    crc = ast->q->group_by(ast->q, cols_c);
+  }
+  return ocaml_orm_map_err(crc);
 }
 
 /**
@@ -978,6 +1031,7 @@ ocaml_orm_ast_set_limit_offset(ocaml_orm_ast_t *ast, int64_t limit_rows,
 OCAML_ORM_EXPORT OCAML_ORM_NO_DISCARD ocaml_orm_error_t ocaml_orm_ast_add_cte(
     ocaml_orm_ast_t *ast, const char *alias, const ocaml_orm_ast_t *cte_query) {
   c_orm_ast_query_t *cloned = NULL;
+  const char *ali_c = NULL;
   c_orm_error_t crc;
   ocaml_orm_error_t rc = ast_check(ast);
   if (rc != OCAML_ORM_OK) {
@@ -997,7 +1051,10 @@ OCAML_ORM_EXPORT OCAML_ORM_NO_DISCARD ocaml_orm_error_t ocaml_orm_ast_add_cte(
   if (rc != OCAML_ORM_OK) {
     return rc;
   }
-  crc = ast->q->with(ast->q, alias, cloned);
+  crc = ast_arena_strdup(ast->q->arena, alias, &ali_c);
+  if (crc == C_ORM_OK) {
+    crc = ast->q->with(ast->q, ali_c, cloned);
+  }
   return ocaml_orm_map_err(crc);
 }
 
@@ -1040,6 +1097,7 @@ OCAML_ORM_EXPORT OCAML_ORM_NO_DISCARD ocaml_orm_error_t
 ocaml_orm_ast_assign(ocaml_orm_ast_t *ast, const char *col, const char *val_str,
                      int is_string_lit) {
   c_orm_ast_node_t *lit_node = NULL;
+  const char *val_c = NULL;
   c_orm_error_t crc;
   ocaml_orm_error_t rc = ast_check(ast);
   if (rc != OCAML_ORM_OK) {
@@ -1051,7 +1109,10 @@ ocaml_orm_ast_assign(ocaml_orm_ast_t *ast, const char *col, const char *val_str,
   if (col[0] == '\0') {
     return OCAML_ORM_ERROR_VALIDATION;
   }
-  crc = ast->q->lit(ast->q, val_str, is_string_lit ? 1 : 0, &lit_node);
+  crc = ast_arena_strdup(ast->q->arena, val_str, &val_c);
+  if (crc == C_ORM_OK) {
+    crc = ast->q->lit(ast->q, val_c, is_string_lit ? 1 : 0, &lit_node);
+  }
   if (crc == C_ORM_OK) {
     crc = ast->q->set_col(ast->q, col, lit_node);
   }

@@ -32,12 +32,14 @@ repos:
         entry: >-
           python3 -c 'import os, sys;
           skip = {".git", "_build", "_opam", "build", "build_cov", "build_asan", "_coverage", "dist", "__pycache__", ".mypy_cache", ".pytest_cache", ".ruff_cache", "src/generated", "lib/raw", "lib_ctypes", "ffi"};
+          skip_files = {"UNDERCOVERED.md", "TODO_PLAN.md"};
           exts = (".c", ".h", ".ml", ".mli", ".md", ".py", ".sh", ".yaml", ".yml", ".toml", ".in");
           bad = [];
           [bad.append(f"{p}:{i+1}")
           for r, ds, fs in os.walk(".")
           if ds.__setitem__(slice(None), [d for d in ds if d not in skip and not d.startswith("build_") and not d.endswith(".egg-info")]) is None
           for fn in sorted(fs)
+          if fn not in skip_files
           for p in [os.path.relpath(os.path.join(r, fn), ".")]
           if (p.endswith(exts) or fn in ("Makefile", "CMakeLists.txt", "dune", "dune-project", "ocaml-orm.opam"))
           and not any(p.startswith(s + "/") for s in skip)
@@ -53,12 +55,14 @@ repos:
         entry: >-
           python3 -c 'import os, sys;
           skip = {".git", "_build", "_opam", "build", "build_cov", "build_asan", "_coverage", "dist", "__pycache__", ".mypy_cache", ".pytest_cache", ".ruff_cache", "src/generated", "lib/raw", "lib_ctypes", "ffi"};
+          skip_files = {"UNDERCOVERED.md", "TODO_PLAN.md"};
           exts = (".c", ".h", ".ml", ".mli", ".md", ".py", ".sh", ".yaml", ".yml", ".toml", ".in");
           bad = [];
           [bad.append(p)
           for r, ds, fs in os.walk(".")
           if ds.__setitem__(slice(None), [d for d in ds if d not in skip and not d.startswith("build_") and not d.endswith(".egg-info")]) is None
           for fn in sorted(fs)
+          if fn not in skip_files
           for p in [os.path.relpath(os.path.join(r, fn), ".")]
           if (p.endswith(exts) or fn in ("Makefile", "CMakeLists.txt", "dune", "dune-project", "ocaml-orm.opam"))
           and not any(p.startswith(s + "/") for s in skip)
@@ -71,7 +75,7 @@ repos:
         language: python
         additional_dependencies: &pypi_quality_deps
           - build>=1.2.0
-          - clang-format>=18.0.0
+          - clang-format>=22.0.0,<23.0.0
           - cmake>=3.28.0
           - coverage>=7.6.0
           - gcovr>=8.0
@@ -127,11 +131,7 @@ repos:
           sh -c 'clang-format --dry-run --Werror include/*.h src/c/*.h src/c/*.c tests/c/*.h tests/c/*.c &&
           ruff format --check scripts tests/python &&
           yamllint --strict .pre-commit-config.yaml .yamllint.yml .github/workflows &&
-          if [ -d "$PWD/_opam/opam-root/default" ]; then
-            OPAMROOT="$PWD/_opam/opam-root" OPAMSWITCH="default" opam exec --root="$PWD/_opam/opam-root" --switch=default -- dune build @fmt;
-          else
-            opam exec -- dune build @fmt;
-          fi'
+          ./scripts/opam_exec.sh dune build @fmt'
 
       - id: pypi-python-lint-type-doc
         name: PyPI Python ruff strongest lints, strict mypy & 100% doc coverage
@@ -155,13 +155,7 @@ repos:
           python3 scripts/package_release.py --mode python --version v0.1.0-check --repo-root . --out-dir build_pypi_tmp &&
           rm -rf build_pypi_tmp &&
           make build-c &&
-          if [ -d "$PWD/_opam/opam-root/default" ]; then
-            export OPAMROOT="$PWD/_opam/opam-root" OPAMSWITCH="default";
-            OPAM_RUN="opam exec --root=$PWD/_opam/opam-root --switch=default --";
-          else
-            OPAM_RUN="opam exec --";
-          fi &&
-          $OPAM_RUN dune build @all @install @doc'
+          ./scripts/opam_exec.sh dune build @all @install @doc'
 
       - id: pypi-test
         name: PyPI test & 100% coverage gate (pytest, CTest, ASan+UBSan, gcovr, bisect_ppx_ng)
@@ -177,15 +171,9 @@ repos:
           COV_DIR="${TMPDIR:-/tmp}/ocaml_orm_cov_$$" &&
           cmake -S . -B "$ASAN_DIR" -DCMAKE_BUILD_TYPE=Release -DOCAML_ORM_ENABLE_ASAN=ON &&
           cmake --build "$ASAN_DIR" -j8 &&
-          ctest --test-dir "$ASAN_DIR" --output-on-failure &&
+          UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 ctest --test-dir "$ASAN_DIR" --output-on-failure &&
           rm -rf "$ASAN_DIR" &&
           make coverage-c COV_C_DIR="$COV_DIR" &&
-          if [ -d "$PWD/_opam/opam-root/default" ]; then
-            export OPAMROOT="$PWD/_opam/opam-root" OPAMSWITCH="default";
-            OPAM_RUN="opam exec --root=$PWD/_opam/opam-root --switch=default --";
-          else
-            OPAM_RUN="opam exec --";
-          fi &&
           if [ "$(uname -s)" = "Darwin" ]; then
             DYLIB="$PWD/build/lib/libocaml_orm_c.dylib";
           else
@@ -193,10 +181,10 @@ repos:
           fi &&
           rm -rf _coverage bisect*.coverage coverage.xml coverage.summary &&
           mkdir -p _coverage &&
-          BISECT_FILE="$PWD/_coverage/bisect" OCAML_ORM_DYLIB_TEST_PATH="$DYLIB" $OPAM_RUN dune runtest --instrument-with bisect_ppx_ng --force &&
-          $OPAM_RUN bisect-ppx-report cobertura coverage.xml --coverage-path _coverage &&
-          $OPAM_RUN bisect-ppx-report summary --per-file --coverage-path _coverage > coverage.summary &&
-          $OPAM_RUN dune exec tools/check_coverage_cli.exe -- coverage.xml --summary coverage.summary --dirs lib,lib_ctypes,bin,tools'
+          BISECT_FILE="$PWD/_coverage/bisect" OCAML_ORM_DYLIB_TEST_PATH="$DYLIB" ./scripts/opam_exec.sh dune runtest --instrument-with bisect_ppx_ng --force &&
+          ./scripts/opam_exec.sh bisect-ppx-report cobertura coverage.xml --coverage-path _coverage &&
+          ./scripts/opam_exec.sh bisect-ppx-report summary --per-file --coverage-path _coverage > coverage.summary &&
+          ./scripts/opam_exec.sh dune exec tools/check_coverage_cli.exe -- coverage.xml --summary coverage.summary --dirs lib,lib_ctypes,bin,tools'
 
       - id: check-cdd-bindings-drift
         name: Verify zero FFI binding drift via cdd-c
@@ -222,13 +210,7 @@ repos:
           fi &&
           python3 scripts/generate_undercovered.py --doc &&
           python3 scripts/check_enum_returns_clang.py include src/c -p build &&
-          if [ -d "$PWD/_opam/opam-root/default" ]; then
-            export OPAMROOT="$PWD/_opam/opam-root" OPAMSWITCH="default";
-            OPAM_RUN="opam exec --root=$PWD/_opam/opam-root --switch=default --";
-          else
-            OPAM_RUN="opam exec --";
-          fi &&
-          $OPAM_RUN opam lint ocaml-orm.opam &&
-          $OPAM_RUN dune exec tools/check_doc_coverage_cli.exe -- lib lib_ctypes bin tools test &&
-          $OPAM_RUN dune exec tools/check_no_unsafe_cli.exe -- lib lib_ctypes bin tools test &&
-          $OPAM_RUN dune exec tools/update_shields_cli.exe -- --readme README.md --doc-dirs lib,lib_ctypes,bin,tools --coverage-summary coverage.summary --coverage-xml coverage.xml --check'
+          ./scripts/opam_exec.sh opam lint ocaml-orm.opam &&
+          ./scripts/opam_exec.sh dune exec tools/check_doc_coverage_cli.exe -- lib lib_ctypes bin tools test &&
+          ./scripts/opam_exec.sh dune exec tools/check_no_unsafe_cli.exe -- lib lib_ctypes bin tools test &&
+          ./scripts/opam_exec.sh dune exec tools/update_shields_cli.exe -- --readme README.md --doc-dirs lib,lib_ctypes,bin,tools --coverage-summary coverage.summary --coverage-xml coverage.xml --check'

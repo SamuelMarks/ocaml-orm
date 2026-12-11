@@ -911,7 +911,9 @@ ocaml_orm_shard_scatter_gather_sql(ocaml_orm_shard_t *shard, const char *sql,
     memset(&part, 0, sizeof(part));
     crc = c_orm_find_all_abstract(shard->nodes[i], sql, &part);
     if (crc != C_ORM_OK) {
+      c_orm_error_t pcrc = c_orm_abstract_free(&part);
       ocaml_orm_error_t frc = ocaml_orm_rs_free(merged);
+      (void)pcrc;
       (void)frc;
       return ocaml_orm_map_err(crc);
     }

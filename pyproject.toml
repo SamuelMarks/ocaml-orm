@@ -19,7 +19,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
     "build>=1.2.0",
-    "clang-format>=18.0.0",
+    "clang-format>=22.0.0,<23.0.0",
     "cmake>=3.28.0",
     "coverage>=7.6.0",
     "gcovr>=8.0",

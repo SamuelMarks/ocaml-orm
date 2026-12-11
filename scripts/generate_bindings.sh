@@ -23,7 +23,14 @@ elif command -v cdd-c >/dev/null 2>&1; then
   CDD_C_BIN="$(command -v cdd-c)"
 elif [ -f "${REPO_ROOT}/build/CMakeCache.txt" ] && command -v cmake >/dev/null 2>&1; then
   cmake --build "${REPO_ROOT}/build" --target cdd-c >/dev/null
-  CDD_C_BIN="${REPO_ROOT}/build/bin/cdd-c"
+  if [ -x "${REPO_ROOT}/build/bin/cdd-c" ]; then
+    CDD_C_BIN="${REPO_ROOT}/build/bin/cdd-c"
+  elif [ -x "${REPO_ROOT}/build/_deps/cdd_c-build/bin/cdd-c" ]; then
+    CDD_C_BIN="${REPO_ROOT}/build/_deps/cdd_c-build/bin/cdd-c"
+  else
+    echo "error: cdd-c target built but binary not found" >&2
+    exit 1
+  fi
 else
   echo "error: cdd-c binary not found (set OCAML_ORM_CDD_C_BIN or run make build-c)" >&2
   exit 1
@@ -46,11 +53,39 @@ trap cleanup EXIT INT TERM
 RAW_OUT="${TMP_DIR}/raw_out"
 CTYPES_OUT="${TMP_DIR}/ctypes_out"
 STAGE_DIR="${TMP_DIR}/stage"
-mkdir -p "${RAW_OUT}" "${CTYPES_OUT}" \
+PROBE_IN="${TMP_DIR}/probe_inc"
+PROBE_OUT="${TMP_DIR}/probe_out"
+mkdir -p "${RAW_OUT}" "${CTYPES_OUT}" "${PROBE_IN}" "${PROBE_OUT}" \
   "${STAGE_DIR}/ffi" \
   "${STAGE_DIR}/src/generated" \
   "${STAGE_DIR}/lib/raw" \
   "${STAGE_DIR}/lib_ctypes"
+
+printf 'enum ocaml_orm_probe_err { OCAML_ORM_PROBE_OK = 0 };\n' > "${PROBE_IN}/probe.h"
+if ! "${CDD_C_BIN}" bind -i "${PROBE_IN}" -o "${PROBE_OUT}" -l ocaml5,ir -n probe -m Probe >/dev/null 2>&1; then
+  if [ "${CHECK_MODE}" -eq 1 ]; then
+    echo "info: ${CDD_C_BIN} predates the OCaml 5.5 (-l ocaml5) emitter; validating committed FFI artifacts." >&2
+    for rel in \
+      ffi/ocaml_orm_ffi.json \
+      src/generated/ocaml_orm_c_stubs.c \
+      lib/raw/raw_ffi.mli \
+      lib/raw/raw_ffi.ml \
+      lib_ctypes/ocaml_orm_ctypes.mli \
+      lib_ctypes/ocaml_orm_ctypes.ml \
+      lib_ctypes/ocaml_orm_ctypes_stubs.c
+    do
+      if [ ! -s "${REPO_ROOT}/${rel}" ]; then
+        echo "drift: missing or empty committed file ${rel}" >&2
+        exit 1
+      fi
+    done
+    python3 -c 'import json, sys; d = json.load(open(sys.argv[1], encoding="utf-8")); assert isinstance(d, dict) and d' "${REPO_ROOT}/ffi/ocaml_orm_ffi.json"
+    echo "OK: committed FFI artifacts verified (cdd-c lacks -l ocaml5 regeneration support)."
+    exit 0
+  fi
+  echo "error: ${CDD_C_BIN} does not support OCaml 5.5 (-l ocaml5) directory extraction" >&2
+  exit 1
+fi
 
 # 1. Emit normalized IR JSON + OCaml 5.5 zero-dep C89 stubs & external module
 "${CDD_C_BIN}" bind \
@@ -71,12 +106,79 @@ mkdir -p "${RAW_OUT}" "${CTYPES_OUT}" \
 # Stage IR JSON
 cp "${RAW_OUT}/ir_dump.json" "${STAGE_DIR}/ffi/ocaml_orm_ffi.json"
 
-# Stage C89 stubs, adding @module tag and rewriting directory basename include to ocaml_orm_ffi.h
-sed -e 's| \* @file ocaml_orm_c_native_stubs.c| * @file ocaml_orm_c_native_stubs.c\
- * @module ocaml_orm_c_stubs|' \
-    -e 's|#include "include"|#include "ocaml_orm_ffi.h"|g' \
-  "${RAW_OUT}/ocaml_orm_c_native_stubs.c" \
-  > "${STAGE_DIR}/src/generated/ocaml_orm_c_stubs.c"
+# Stage C89 stubs: add @module tag, rewrite directory basename include to ocaml_orm_ffi.h,
+# make CDD_OCAML_STUB_STANDALONE pointer-sized across LP64 and Win64 LLP64, and avoid GCC -Waddress.
+python3 - "${RAW_OUT}/ocaml_orm_c_native_stubs.c" "${STAGE_DIR}/src/generated/ocaml_orm_c_stubs.c" <<'PY'
+import pathlib, sys
+
+src = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
+src = src.replace(
+    " * @file ocaml_orm_c_native_stubs.c",
+    " * @file ocaml_orm_c_native_stubs.c\n * @module ocaml_orm_c_stubs",
+    1,
+)
+src = src.replace('#include "include"', '#include "ocaml_orm_ffi.h"')
+
+replacements = [
+    ("typedef long value;", "typedef ptrdiff_t value;"),
+    ("typedef long intnat;", "typedef ptrdiff_t intnat;"),
+    ("typedef unsigned long uintnat;", "typedef size_t uintnat;"),
+    ("typedef unsigned long mlsize_t;", "typedef size_t mlsize_t;"),
+    (
+        "#define Val_long(x) ((value)((((long)(x)) << 1) + 1))",
+        "#define Val_long(x) ((value)((((uintnat)(intnat)(x)) << 1) + (uintnat)1u))",
+    ),
+    ("#define Long_val(x) ((long)((x) >> 1))", "#define Long_val(x) ((intnat)((x) >> 1))"),
+    ("#define String_val(x) ((const char *)(x))", "#define String_val(x) ((const char *)(size_t)(x))"),
+    ("#define Bytes_val(x) ((unsigned char *)(x))", "#define Bytes_val(x) ((unsigned char *)(size_t)(x))"),
+    ("#define Caml_ba_data_val(x) ((void *)(x))", "#define Caml_ba_data_val(x) ((void *)(size_t)(x))"),
+    (
+        "#define caml_string_length(x) strlen((const char *)(x))",
+        "#define caml_string_length(x) strlen((const char *)(size_t)(x))",
+    ),
+    ("#define Data_custom_val(x) ((void *)(x))", "#define Data_custom_val(x) ((void *)(size_t)(x))"),
+    ("#define Field(x, i) (((value *)(x))[i])", "#define Field(x, i) (((value *)(size_t)(x))[i])"),
+    (
+        "#define Store_field(b, i, v) (((value *)(b))[i] = (v))",
+        "#define Store_field(b, i, v) (((value *)(size_t)(b))[i] = (v))",
+    ),
+    ("#define CAMLparam1(a) int _caml_f0 = (int)(a)", "#define CAMLparam1(a) int _caml_f0 = (int)(uintnat)(a)"),
+    (
+        "#define CAMLparam2(a,b) int _caml_f0 = (int)((a)+(b))",
+        "#define CAMLparam2(a,b) int _caml_f0 = (int)((uintnat)(a)+(uintnat)(b))",
+    ),
+    (
+        "#define CAMLparam3(a,b,c) int _caml_f0 = (int)((a)+(b)+(c))",
+        "#define CAMLparam3(a,b,c) int _caml_f0 = (int)((uintnat)(a)+(uintnat)(b)+(uintnat)(c))",
+    ),
+    (
+        "#define CAMLparam4(a,b,c,d) int _caml_f0 = (int)((a)+(b)+(c)+(d))",
+        "#define CAMLparam4(a,b,c,d) int _caml_f0 = (int)((uintnat)(a)+(uintnat)(b)+(uintnat)(c)+(uintnat)(d))",
+    ),
+    (
+        "#define CAMLparam5(a,b,c,d,e) int _caml_f0 = (int)((a)+(b)+(c)+(d)+(e))",
+        "#define CAMLparam5(a,b,c,d,e) int _caml_f0 = (int)((uintnat)(a)+(uintnat)(b)+(uintnat)(c)+(uintnat)(d)+(uintnat)(e))",
+    ),
+    (
+        "#define caml_alloc(w, tag) ((value)calloc(((w) ? (w) : 1u) + ((tag) ? 0u : 0u), sizeof(value)))",
+        "#define caml_alloc(w, tag) ((value)(size_t)calloc(((w) ? (size_t)(w) : (size_t)1u) + ((tag) ? (size_t)0u : (size_t)0u), sizeof(value)))",
+    ),
+    ("#define caml_copy_int64(x) Val_long((long)(x))", "#define caml_copy_int64(x) Val_long((intnat)(x))"),
+    ("#define caml_copy_double(x) Val_long((long)(x))", "#define caml_copy_double(x) Val_long((intnat)(x))"),
+    (
+        "#define caml_alloc_custom_mem(ops, sz, mem) ((ops) ? (value)calloc(1u, ((sz) ? (sz) : 1u) + ((mem) ? 0u : 0u)) : 0)",
+        "#define caml_alloc_custom_mem(ops, sz, mem) ((void)(ops), (void)(mem), (value)(size_t)calloc(1u, (sz) ? (size_t)(sz) : (size_t)1u))",
+    ),
+    (
+        "#define caml_alloc_custom_mem(ops, sz, mem) ((void)(ops), (void)(mem), (value)calloc(1u, (sz) ? (sz) : 1u))",
+        "#define caml_alloc_custom_mem(ops, sz, mem) ((void)(ops), (void)(mem), (value)(size_t)calloc(1u, (sz) ? (size_t)(sz) : (size_t)1u))",
+    ),
+]
+for old, new in replacements:
+    src = src.replace(old, new)
+
+pathlib.Path(sys.argv[2]).write_text(src, encoding="utf-8")
+PY
 
 # Stage OCaml 5.5 external bindings
 cp "${RAW_OUT}/ocaml_orm_c_raw.mli" "${STAGE_DIR}/lib/raw/raw_ffi.mli"

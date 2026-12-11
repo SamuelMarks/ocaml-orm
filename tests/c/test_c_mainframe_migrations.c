@@ -380,9 +380,10 @@ static int test_decimal_and_ebcdic(void) {
   T_OK(ocaml_orm_utf8_to_utf16("DB2", 3u, 0, &buf, &len));
   T_OK(ocaml_orm_utf16_to_utf8(buf, len, 0, &str));
   T_ASSERT(strcmp(str, "DB2") == 0);
-  T_ERR(OCAML_ORM_ERROR_CODEPAGE, ocaml_orm_utf16_to_utf8(buf, 3u, 0, &str));
-  T_OK(ocaml_orm_free_ptr(buf));
   T_OK(ocaml_orm_free_ptr(str));
+  T_ERR(OCAML_ORM_ERROR_CODEPAGE, ocaml_orm_utf16_to_utf8(buf, 3u, 0, &str));
+  T_ASSERT(str == NULL);
+  T_OK(ocaml_orm_free_ptr(buf));
 
   return 0;
 }
@@ -997,6 +998,7 @@ static int test_migrations_sharding_enterprise(void) {
     T_OK(ocaml_orm_sql_parse_ddl_json("CREATE TABLE \"t\x01\"\"\\1\" ("
                                       "id INT REFERENCES p(id), "
                                       "id2 INT REFERENCES p, "
+                                      "id3 INT GENERATED ALWAYS AS IDENTITY, "
                                       "u INT UNIQUE, "
                                       "raw CHAR(4) FOR BIT DATA, "
                                       "v VARCHAR(16), "
@@ -1005,6 +1007,7 @@ static int test_migrations_sharding_enterprise(void) {
                                       "FOREIGN KEY (v) REFERENCES p);",
                                       &json));
     T_ASSERT(strstr(json, "\"BLOB\"") != NULL);
+    T_ASSERT(strstr(json, "\"identity\":true") != NULL);
     T_OK(ocaml_orm_free_ptr(json));
 
     /* Schema diff & index DDL NULL/unsealed/validation guards */

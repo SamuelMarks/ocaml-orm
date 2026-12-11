@@ -38,3 +38,4 @@ WARN_AS_ERROR          = YES
 GENERATE_HTML          = YES
 GENERATE_LATEX         = NO
 GENERATE_XML           = NO
+HAVE_DOT               = NO

@@ -394,6 +394,19 @@ let test_update_shields ctx =
     && String.includes ~affix:"doc%20coverage-90%25" u2
     && String.includes ~affix:"doc%20coverage-80%25" u3);
 
+  let ci_badge =
+    "[![CI & \
+     Release](https://github.com/SamuelMarks/ocaml-orm/actions/workflows/ci.yml/badge.svg)](https://github.com/SamuelMarks/ocaml-orm/actions/workflows/ci.yml)"
+  in
+  let u_ci =
+    Update_shields.upsert_shield Doc_coverage 100.0
+      (Update_shields.upsert_shield Test_coverage 100.0
+         ("# H\x0a\x0a" ^ ci_badge ^ "\x0aBody\x0a"))
+  in
+  Test_runner.assert_true ctx "CI badge preserved"
+    (String.includes ~affix:ci_badge u_ci
+    && String.includes ~affix:"Doc Coverage: 100%" u_ci
+    && String.includes ~affix:"Test Coverage: 100%" u_ci);
   (* Insertion into: non-license badge, empty, # Title + > quote, # Title + body, plain body *)
   List.iter
     (fun src ->

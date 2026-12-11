@@ -23,32 +23,32 @@
 #include <caml/threads.h>
 #include <caml/bigarray.h>
 #else
-typedef long value;
-typedef long intnat;
-typedef unsigned long uintnat;
-typedef unsigned long mlsize_t;
+typedef ptrdiff_t value;
+typedef ptrdiff_t intnat;
+typedef size_t uintnat;
+typedef size_t mlsize_t;
 #define Val_unit ((value)1)
-#define Val_long(x) ((value)((((long)(x)) << 1) + 1))
-#define Long_val(x) ((long)((x) >> 1))
+#define Val_long(x) ((value)((((uintnat)(intnat)(x)) << 1) + (uintnat)1u))
+#define Long_val(x) ((intnat)((x) >> 1))
 #define Val_bool(x) ((x) ? (value)3 : (value)1)
 #define Bool_val(x) ((x) != (value)1)
 #define Int32_val(x) ((int32_t)Long_val(x))
 #define Int64_val(x) ((int64_t)Long_val(x))
 #define Nativeint_val(x) ((intnat)Long_val(x))
 #define Double_val(x) ((double)Long_val(x))
-#define String_val(x) ((const char *)(x))
-#define Bytes_val(x) ((unsigned char *)(x))
-#define Caml_ba_data_val(x) ((void *)(x))
-#define caml_string_length(x) strlen((const char *)(x))
-#define Data_custom_val(x) ((void *)(x))
-#define Field(x, i) (((value *)(x))[i])
-#define Store_field(b, i, v) (((value *)(b))[i] = (v))
+#define String_val(x) ((const char *)(size_t)(x))
+#define Bytes_val(x) ((unsigned char *)(size_t)(x))
+#define Caml_ba_data_val(x) ((void *)(size_t)(x))
+#define caml_string_length(x) strlen((const char *)(size_t)(x))
+#define Data_custom_val(x) ((void *)(size_t)(x))
+#define Field(x, i) (((value *)(size_t)(x))[i])
+#define Store_field(b, i, v) (((value *)(size_t)(b))[i] = (v))
 #define CAMLparam0() int _caml_f0 = 0
-#define CAMLparam1(a) int _caml_f0 = (int)(a)
-#define CAMLparam2(a,b) int _caml_f0 = (int)((a)+(b))
-#define CAMLparam3(a,b,c) int _caml_f0 = (int)((a)+(b)+(c))
-#define CAMLparam4(a,b,c,d) int _caml_f0 = (int)((a)+(b)+(c)+(d))
-#define CAMLparam5(a,b,c,d,e) int _caml_f0 = (int)((a)+(b)+(c)+(d)+(e))
+#define CAMLparam1(a) int _caml_f0 = (int)(uintnat)(a)
+#define CAMLparam2(a,b) int _caml_f0 = (int)((uintnat)(a)+(uintnat)(b))
+#define CAMLparam3(a,b,c) int _caml_f0 = (int)((uintnat)(a)+(uintnat)(b)+(uintnat)(c))
+#define CAMLparam4(a,b,c,d) int _caml_f0 = (int)((uintnat)(a)+(uintnat)(b)+(uintnat)(c)+(uintnat)(d))
+#define CAMLparam5(a,b,c,d,e) int _caml_f0 = (int)((uintnat)(a)+(uintnat)(b)+(uintnat)(c)+(uintnat)(d)+(uintnat)(e))
 #define CAMLxparam1(a) enum { _caml_xp1_##a = (int)sizeof(a) }
 #define CAMLxparam2(a,b) enum { _caml_xp2_##a = (int)(sizeof(a)+sizeof(b)) }
 #define CAMLxparam3(a,b,c) enum { _caml_xp3_##a = (int)(sizeof(a)+sizeof(b)+sizeof(c)) }
@@ -76,15 +76,15 @@ struct custom_operations {
 #define custom_deserialize_default NULL
 #define custom_compare_ext_default NULL
 #define custom_fixed_length_default NULL
-#define caml_alloc(w, tag) ((value)calloc(((w) ? (w) : 1u) + ((tag) ? 0u : 0u), sizeof(value)))
+#define caml_alloc(w, tag) ((value)(size_t)calloc(((w) ? (size_t)(w) : (size_t)1u) + ((tag) ? (size_t)0u : (size_t)0u), sizeof(value)))
 #define caml_alloc_tuple(w) caml_alloc((w), 0)
 #define caml_copy_int32(x) Val_long(x)
-#define caml_copy_int64(x) Val_long((long)(x))
+#define caml_copy_int64(x) Val_long((intnat)(x))
 #define caml_copy_nativeint(x) Val_long(x)
-#define caml_copy_double(x) Val_long((long)(x))
+#define caml_copy_double(x) Val_long((intnat)(x))
 #define caml_copy_string(s) ((s) ? Val_unit : Val_unit)
 #define caml_alloc_initialized_string(n, p) (((n) && (p)) ? Val_unit : Val_unit)
-#define caml_alloc_custom_mem(ops, sz, mem) ((ops) ? (value)calloc(1u, ((sz) ? (sz) : 1u) + ((mem) ? 0u : 0u)) : 0)
+#define caml_alloc_custom_mem(ops, sz, mem) ((void)(ops), (void)(mem), (value)(size_t)calloc(1u, (sz) ? (size_t)(sz) : (size_t)1u))
 #endif
 #ifndef CDD_OCAML_MALLOC
 /** @brief Overridable C heap allocator macro for FFI stubs. */

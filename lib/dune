@@ -11,7 +11,6 @@
  (deps
   ../build/lib/libocaml_orm_c.a
   ../build/lib/libc-orm.a
-  ../build/lib/libparson.a
   ../build/lib/libc_cdd.a
   ../build/lib/libcfs.a
   ../build/lib/libc89stringutils.a
@@ -20,7 +19,7 @@
   (with-stdout-to
    c_library_flags.sexp
    (bash
-    "RAW_DIR=\"$(cd %{project_root}/build/lib && pwd)\"; if command -v cygpath >/dev/null 2>&1; then LIB_DIR=\"$(cygpath -m \"$RAW_DIR\")\"; else LIB_DIR=\"$RAW_DIR\"; fi; case \"$(uname -s 2>/dev/null || echo Unknown)\" in MINGW*|MSYS*|CYGWIN*) SYS_LIBS=\"-lsqlite3 -lws2_32 -lbcrypt -lcrypt32 -ladvapi32 -lm\" ;; Linux*) SYS_LIBS=\"-lsqlite3 -lcrypto -lpthread -ldl -lm\" ;; *) SYS_LIBS=\"-lsqlite3 -lm\" ;; esac; printf '(\"-L%s\" -locaml_orm_c -lc-orm -lc_cdd -lparson -lcfs -lc89stringutils -lc_str_span %s)\\n' \"$LIB_DIR\" \"$SYS_LIBS\""))))
+    "RAW_DIR=\"$(cd %{project_root}/build/lib && pwd)\"; if command -v cygpath >/dev/null 2>&1; then LIB_DIR=\"$(cygpath -m \"$RAW_DIR\")\"; else LIB_DIR=\"$(cd \"$RAW_DIR\" && (pwd -W 2>/dev/null || pwd))\"; fi; case \"$(uname -s 2>/dev/null || echo Unknown)\" in MINGW*|MSYS*|CYGWIN*) SYS_LIBS=\"-lsqlite3 -lws2_32 -lbcrypt -lcrypt32 -ladvapi32 -lm\" ;; Linux*) SYS_LIBS=\"-lsqlite3 -lcrypto -lpthread -ldl -lm\" ;; *) SYS_LIBS=\"-lsqlite3 -lm\" ;; esac; printf '(\"-L%s\" -locaml_orm_c -lc-orm -lc_cdd -lcfs -lc89stringutils -lc_str_span %s)\\n' \"$LIB_DIR\" \"$SYS_LIBS\""))))
 
 (library
  (name ocaml_orm)

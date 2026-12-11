@@ -59,7 +59,7 @@ jobs:
       - name: Install system dependencies (macOS)
         if: runner.os == 'macOS'
         run: |
-          brew install cmake cppcheck doxygen ninja pkgconf
+          brew install cmake cppcheck doxygen libffi ninja pkgconf
 
       - name: Set up Python 3.12
         uses: actions/setup-python@v7
@@ -70,10 +70,11 @@ jobs:
         uses: ocaml/setup-ocaml@v3
         with:
           ocaml-compiler: ${{ env.OCAML_VERSION }}
+          cache: true
 
       - name: Install OCaml quality, doc & coverage dependencies
         run: |
-          opam install dune odoc bisect_ppx_ng ctypes ctypes-foreign -y
+          opam install -y "dune>=3.17" odoc bisect_ppx_ng "ctypes>=0.21.0" "ctypes-foreign>=0.21.0"
 
       - name: Cache pre-commit PyPI environments
         uses: actions/cache@v6
@@ -155,9 +156,10 @@ jobs:
       - name: Install PyPI clang-format, gcovr & libclang
         run: |
           python -m pip install --upgrade pip \
-            "clang-format>=18.0.0" \
+            "clang-format>=22.0.0,<23.0.0" \
             "gcovr>=8.0" \
-            "libclang>=18.0.0"
+            "libclang>=18.0.0" \
+            "pyyaml>=6.0"
 
       - name: Verify C89 formatting & cppcheck static analysis
         run: |
@@ -177,6 +179,7 @@ jobs:
       - name: Build & test ISO C89 ASan + UBSan suite
         env:
           CC: ${{ matrix.cc }}
+          UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
         run: |
           cmake -S . -B build_asan -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
@@ -310,7 +313,7 @@ jobs:
       - name: Install native system libraries (macOS)
         if: matrix.os_name == 'macos'
         run: |
-          brew install cmake ninja pkgconf
+          brew install cmake libffi ninja pkgconf
 
       - name: Set up Python 3.12
         uses: actions/setup-python@v7
@@ -322,10 +325,11 @@ jobs:
         with:
           ocaml-compiler: ${{ env.OCAML_VERSION }}
           windows-environment: msys2
+          cache: true
 
       - name: Install OCaml SDK, test & doc dependencies
         run: |
-          opam install dune odoc bisect_ppx_ng ctypes ctypes-foreign -y
+          opam install -y "dune>=3.17" odoc bisect_ppx_ng "ctypes>=0.21.0" "ctypes-foreign>=0.21.0"
 
       - name: Build C89 FFI facade & run CTest suites (POSIX)
         if: matrix.os_name != 'windows'
@@ -341,6 +345,9 @@ jobs:
         run: |
           OCAML_CC="$(opam exec -- ocamlc -config-var bytecomp_c_compiler | awk '{print $1}')"
           MINGW_CC="$(opam exec -- sh -c "command -v $OCAML_CC")"
+          if [ "${MINGW_CC%.exe}" = "$MINGW_CC" ] && [ -f "${MINGW_CC}.exe" ]; then
+            MINGW_CC="${MINGW_CC}.exe"
+          fi
           MINGW_BIN_DIR="$(cd "$(dirname "$MINGW_CC")" && pwd)"
           MINGW_SUBSYS_DIR="$(cd "$MINGW_BIN_DIR/.." && pwd)"
           MSYS_ROOT_DIR="$(cd "$MINGW_SUBSYS_DIR/.." && pwd)"
@@ -464,6 +471,8 @@ jobs:
         run: |
           opam lint ocaml-orm.opam
           opam install . --deps-only --with-test --with-doc -y
+          opam exec -- dune build ocaml-orm.opam
+          git diff --exit-code -- ocaml-orm.opam
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
           cmake --build build -j4
           opam exec -- dune build -p ocaml-orm @install @doc
