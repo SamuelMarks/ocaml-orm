@@ -56,25 +56,48 @@ jobs:
             ninja-build \
             pkg-config
 
-      - name: Install system dependencies (macOS)
-        if: runner.os == 'macOS'
-        run: |
-          brew install cmake cppcheck doxygen libffi ninja pkgconf
-
       - name: Set up Python 3.12
         uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
-      - name: Set up OCaml ${{ env.OCAML_VERSION }}
+      - name: Install system dependencies (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          python scripts/ci_macos_setup.py brew-deps \
+            --packages cmake cppcheck doxygen libffi ninja pkgconf
+
+      - name: Set up OCaml ${{ env.OCAML_VERSION }} (Linux)
+        if: runner.os != 'macOS'
         uses: ocaml/setup-ocaml@v3
         with:
           ocaml-compiler: ${{ env.OCAML_VERSION }}
           cache: true
 
+      - name: Cache opam root (macOS)
+        if: runner.os == 'macOS'
+        uses: actions/cache@v6
+        with:
+          path: ~/.opam
+          key: >-
+            opam-macos-v1-${{ runner.os }}-${{ runner.arch }}-${{ env.OCAML_VERSION }}-${{
+            hashFiles('ocaml-orm.opam') }}
+          restore-keys: |
+            opam-macos-v1-${{ runner.os }}-${{ runner.arch }}-${{ env.OCAML_VERSION }}-
+
+      - name: Set up OCaml ${{ env.OCAML_VERSION }} (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          python scripts/ci_macos_setup.py setup-ocaml \
+            --ocaml-version "${{ env.OCAML_VERSION }}" \
+            --pin-repo .
+
       - name: Install OCaml quality, doc & coverage dependencies
         run: |
           opam install -y "dune>=3.17" odoc bisect_ppx_ng "ctypes>=0.21.0" "ctypes-foreign>=0.21.0"
+          if [ "${RUNNER_OS:-}" = "macOS" ]; then
+            opam clean --download-cache --logs
+          fi
 
       - name: Cache pre-commit PyPI environments
         uses: actions/cache@v6
@@ -143,15 +166,16 @@ jobs:
             ninja-build \
             pkg-config
 
-      - name: Install C89 & sanitizer dependencies (macOS)
-        if: runner.os == 'macOS'
-        run: |
-          brew install cmake cppcheck ninja pkgconf
-
       - name: Set up Python 3.12 & PyPI C analysis tools
         uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+
+      - name: Install C89 & sanitizer dependencies (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          python scripts/ci_macos_setup.py brew-deps \
+            --packages cmake cppcheck ninja pkgconf
 
       - name: Install PyPI clang-format, gcovr & libclang
         run: |
@@ -310,26 +334,50 @@ jobs:
             ninja-build \
             pkg-config
 
-      - name: Install native system libraries (macOS)
-        if: matrix.os_name == 'macos'
-        run: |
-          brew install cmake libffi ninja pkgconf
-
       - name: Set up Python 3.12
         uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
-      - name: Set up OCaml ${{ env.OCAML_VERSION }}
+      - name: Install native system libraries (macOS)
+        if: matrix.os_name == 'macos'
+        run: |
+          python scripts/ci_macos_setup.py brew-deps \
+            --packages cmake libffi ninja pkgconf
+
+      - name: Set up OCaml ${{ env.OCAML_VERSION }} (Linux & Windows)
+        if: matrix.os_name != 'macos'
         uses: ocaml/setup-ocaml@v3
         with:
           ocaml-compiler: ${{ env.OCAML_VERSION }}
           windows-environment: msys2
           cache: true
 
+      - name: Cache opam root (macOS)
+        if: matrix.os_name == 'macos'
+        uses: actions/cache@v6
+        with:
+          path: ~/.opam
+          key: >-
+            opam-macos-v1-${{ matrix.os_name }}-${{ matrix.arch }}-${{ env.OCAML_VERSION }}-${{
+            hashFiles('ocaml-orm.opam') }}
+          restore-keys: |
+            opam-macos-v1-${{ matrix.os_name }}-${{ matrix.arch }}-${{ env.OCAML_VERSION }}-
+
+      - name: Set up OCaml ${{ env.OCAML_VERSION }} (macOS)
+        if: matrix.os_name == 'macos'
+        run: |
+          python scripts/ci_macos_setup.py setup-ocaml \
+            --ocaml-version "${{ env.OCAML_VERSION }}" \
+            --pin-repo .
+
       - name: Install OCaml SDK, test & doc dependencies
+        shell: bash
         run: |
           opam install -y "dune>=3.17" odoc bisect_ppx_ng "ctypes>=0.21.0" "ctypes-foreign>=0.21.0"
+          if [ "${{ matrix.os_name }}" = "macos" ]; then
+            opam clean --download-cache --logs
+          fi
 
       - name: Build C89 FFI facade & run CTest suites (POSIX)
         if: matrix.os_name != 'windows'

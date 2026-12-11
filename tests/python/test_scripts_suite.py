@@ -3,11 +3,15 @@
 from __future__ import annotations
 
 import json
+import os
 import runpy
+import shutil
 import stat
 import subprocess
 import sys
 import tarfile
+import urllib.error
+import urllib.request
 import zipfile
 from pathlib import Path
 from typing import Any
@@ -18,6 +22,7 @@ import pytest
 from scripts import (
     check_enum_returns_clang,
     check_python_docs,
+    ci_macos_setup,
     generate_undercovered,
     libclang_loader,
     package_release,
@@ -25,14 +30,15 @@ from scripts import (
 
 
 def test_scripts_package_exports() -> None:
-    """Verify ``scripts.__init__`` exports all five tool modules.
+    """Verify ``scripts.__init__`` exports all six tool modules.
 
     @return ``None``.
     """
     import scripts
 
     assert "package_release" in scripts.__all__
-    assert len(scripts.__all__) == 5
+    assert "ci_macos_setup" in scripts.__all__
+    assert len(scripts.__all__) == 6
 
 
 def test_libclang_loader_all_branches(tmp_path: Path) -> None:
@@ -956,10 +962,356 @@ def test_package_release_all_branches(
         package_release.smoke_test_binary(bad_help_bin)
 
 
+def test_ci_macos_setup_all_branches(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Exercise every function, error kind, and branch in ``ci_macos_setup``.
+
+    @param tmp_path Pytest temporary directory fixture.
+    @param monkeypatch Pytest monkeypatch fixture.
+    @return ``None``.
+    """
+    assert ci_macos_setup.normalize_macos_arch("arm64") == "arm64-macos"
+    assert ci_macos_setup.normalize_macos_arch("AARCH64") == "arm64-macos"
+    assert ci_macos_setup.normalize_macos_arch("x86_64") == "x86_64-macos"
+    assert ci_macos_setup.normalize_macos_arch("amd64") == "x86_64-macos"
+    with pytest.raises(ci_macos_setup.CiSetupError) as arch_err:
+        ci_macos_setup.normalize_macos_arch("riscv64")
+    assert arch_err.value.kind == ci_macos_setup.CiSetupErrorKind.UNSUPPORTED_ARCH
+
+    # run_checked: success (capture True/False), OSError, non-zero (capture True/False & empty output)
+    out = ci_macos_setup.run_checked([sys.executable, "-c", "print('ok')"])
+    assert out == "ok"
+    out_nc = ci_macos_setup.run_checked(
+        [sys.executable, "-c", "pass"], env=dict(os.environ), capture=False
+    )
+    assert out_nc == ""
+    with pytest.raises(ci_macos_setup.CiSetupError) as os_err:
+        ci_macos_setup.run_checked(["/__nonexistent_ocaml_orm_exec__"])
+    assert os_err.value.kind == ci_macos_setup.CiSetupErrorKind.COMMAND_FAILED
+    with pytest.raises(ci_macos_setup.CiSetupError) as fail_cap:
+        ci_macos_setup.run_checked(
+            [sys.executable, "-c", "import sys; sys.stderr.write('boom'); sys.exit(2)"]
+        )
+    assert "boom" in fail_cap.value.message
+    with pytest.raises(ci_macos_setup.CiSetupError) as fail_nocap:
+        ci_macos_setup.run_checked(
+            [sys.executable, "-c", "import sys; sys.exit(3)"], capture=False
+        )
+    assert "status 3" in fail_nocap.value.message
+
+    # append_github_env & append_github_path (None and file paths)
+    ci_macos_setup.append_github_env(None, {"A": "1"})
+    ci_macos_setup.append_github_path(None, [tmp_path])
+    gh_env_file = tmp_path / "gh" / "env"
+    gh_path_file = tmp_path / "gh" / "path"
+    ci_macos_setup.append_github_env(gh_env_file, {"K1": "V1"})
+    ci_macos_setup.append_github_path(gh_path_file, [tmp_path / "b1"])
+    assert "K1=V1\n" in gh_env_file.read_text(encoding="utf-8")
+    assert str(tmp_path / "b1") in gh_path_file.read_text(encoding="utf-8")
+
+    # download_bytes: non-https rejection, success, and URLError failure
+    with pytest.raises(ci_macos_setup.CiSetupError) as scheme_err:
+        ci_macos_setup.download_bytes("http://example.com/opam")
+    assert scheme_err.value.kind == ci_macos_setup.CiSetupErrorKind.INVALID_ARGUMENT
+
+    class _FakeHttpResp:
+        """Minimal context-manager HTTP response double."""
+
+        def __init__(self, payload: bytes) -> None:
+            """Store static response bytes.
+
+            @param payload Response body bytes.
+            """
+            self._payload = payload
+
+        def __enter__(self) -> _FakeHttpResp:
+            """Enter response context.
+
+            @return Self instance.
+            """
+            return self
+
+        def __exit__(self, exc_type: object, exc: object, tb: object) -> None:
+            """Exit response context.
+
+            @param exc_type Exception class if raised.
+            @param exc Exception instance if raised.
+            @param tb Traceback if raised.
+            @return ``None``.
+            """
+            del exc_type, exc, tb
+
+        def read(self) -> bytes:
+            """Return response payload bytes.
+
+            @return Stored bytes.
+            """
+            return self._payload
+
+    monkeypatch.setattr(
+        urllib.request,
+        "urlopen",
+        lambda req, timeout=60.0: _FakeHttpResp(b"BINARY_DATA"),
+    )
+    assert ci_macos_setup.download_bytes("https://example.com/file") == b"BINARY_DATA"
+
+    def _fail_urlopen(req: object, timeout: float = 60.0) -> _FakeHttpResp:
+        """Raise ``URLError`` unconditionally.
+
+        @param req Request object.
+        @param timeout Socket timeout.
+        @return Never returns.
+        """
+        raise urllib.error.URLError("network down")
+
+    monkeypatch.setattr(urllib.request, "urlopen", _fail_urlopen)
+    with pytest.raises(ci_macos_setup.CiSetupError) as dl_err:
+        ci_macos_setup.download_bytes("https://example.com/file")
+    assert dl_err.value.kind == ci_macos_setup.CiSetupErrorKind.DOWNLOAD_FAILED
+
+    # verify_gpg_signature: valid fingerprint, wrong fingerprint, and missing VALIDSIG line
+    fake_bin_dir = tmp_path / "fake_tools"
+    fake_bin_dir.mkdir()
+    gpg_mode_file = tmp_path / "gpg_mode.txt"
+    fake_gpg = fake_bin_dir / "gpg"
+    fake_gpg.write_text(
+        "#!/bin/sh\n"
+        f'MODE="$(cat "{gpg_mode_file}")"\n'
+        'for arg in "$@"; do\n'
+        '  if [ "$arg" = "--verify" ]; then\n'
+        '    if [ "$MODE" = "ok" ]; then\n'
+        '      echo "[GNUPG:] NEWSIG"\n'
+        f'      echo "[GNUPG:] VALIDSIG DEADBEEF 2026-01-01 0 0 0 0 0 0 {ci_macos_setup.OPAM_DEV_PUBKEY_FINGERPRINT}"\n'
+        '    elif [ "$MODE" = "bad_fp" ]; then\n'
+        '      echo "[GNUPG:] VALIDSIG DEADBEEF 2026-01-01 0000000000000000000000000000000000000000"\n'
+        "    else\n"
+        '      echo "[GNUPG:] NEWSIG"\n'
+        "    fi\n"
+        "    exit 0\n"
+        "  fi\n"
+        "done\n"
+        "exit 0\n",
+        encoding="utf-8",
+    )
+    fake_gpg.chmod(0o755)
+    fake_gpgconf = fake_bin_dir / "gpgconf"
+    fake_gpgconf.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    fake_gpgconf.chmod(0o755)
+
+    monkeypatch.setenv("PATH", f"{fake_bin_dir}:{os.environ.get('PATH', '')}")
+    dummy_file = tmp_path / "dummy"
+    dummy_file.write_bytes(b"x")
+
+    gpg_mode_file.write_text("no_validsig", encoding="utf-8")
+    with pytest.raises(ci_macos_setup.CiSetupError) as gpg_err1:
+        ci_macos_setup.verify_gpg_signature(dummy_file, dummy_file, dummy_file)
+    assert gpg_err1.value.kind == ci_macos_setup.CiSetupErrorKind.GPG_VERIFICATION
+
+    gpg_mode_file.write_text("bad_fp", encoding="utf-8")
+    with pytest.raises(ci_macos_setup.CiSetupError) as gpg_err2:
+        ci_macos_setup.verify_gpg_signature(dummy_file, dummy_file, dummy_file)
+    assert gpg_err2.value.kind == ci_macos_setup.CiSetupErrorKind.GPG_VERIFICATION
+
+    gpg_mode_file.write_text("ok", encoding="utf-8")
+    ci_macos_setup.verify_gpg_signature(dummy_file, dummy_file, dummy_file)
+
+    # ensure_opam_binary: cold download + warm executable fast-path
+    opam_script_body = (
+        b"#!/bin/sh\n"
+        b'if [ "$1" = "show" ]; then\n'
+        b'  echo "5.4.1  5.5.0~rc1  5.5.0  5.5.2"\n'
+        b"  exit 0\n"
+        b"fi\n"
+        b"exit 0\n"
+    )
+    monkeypatch.setattr(
+        urllib.request,
+        "urlopen",
+        lambda req, timeout=60.0: _FakeHttpResp(opam_script_body),
+    )
+    local_bin = tmp_path / "local_bin"
+    opam_exe = ci_macos_setup.ensure_opam_binary(local_bin, "2.6.1", "x86_64")
+    assert opam_exe.is_file()
+    assert os.access(opam_exe, os.X_OK)
+    # Second call hits already-installed fast path
+    assert ci_macos_setup.ensure_opam_binary(local_bin, "2.6.1", "x86_64") == opam_exe
+
+    # resolve_ocaml_compiler_version: exact match, missing exact, bad selector, range match, missing range
+    avail = "5.4.1  5.5.0~alpha1  5.5.0  5.5.2  5.6.0~alpha1"
+    assert ci_macos_setup.resolve_ocaml_compiler_version("5.5.0", avail) == "5.5.0"
+    assert ci_macos_setup.resolve_ocaml_compiler_version("5.5.x", avail) == "5.5.2"
+    assert ci_macos_setup.resolve_ocaml_compiler_version("5.5", avail) == "5.5.2"
+    with pytest.raises(ci_macos_setup.CiSetupError):
+        ci_macos_setup.resolve_ocaml_compiler_version("5.5.9", avail)
+    with pytest.raises(ci_macos_setup.CiSetupError):
+        ci_macos_setup.resolve_ocaml_compiler_version("bad-selector", avail)
+    with pytest.raises(ci_macos_setup.CiSetupError):
+        ci_macos_setup.resolve_ocaml_compiler_version("9.9.x", avail)
+
+    # install_brew_dependencies: empty packages error, missing + pre-installed, libffi PKG_CONFIG_PATH, pkgconf shim
+    with pytest.raises(ci_macos_setup.CiSetupError):
+        ci_macos_setup.install_brew_dependencies([], local_bin, None, None)
+
+    fake_brew = fake_bin_dir / "brew"
+    brew_list_file = tmp_path / "brew_installed.txt"
+    brew_list_file.write_text("cmake\nninja\npkgconf\n", encoding="utf-8")
+    fake_brew.write_text(
+        "#!/bin/sh\n"
+        'if [ "$1" = "list" ]; then\n'
+        f'  cat "{brew_list_file}"\n'
+        "  exit 0\n"
+        'elif [ "$1" = "--prefix" ]; then\n'
+        f'  echo "{tmp_path}/opt_libffi"\n'
+        "  exit 0\n"
+        "fi\n"
+        "exit 0\n",
+        encoding="utf-8",
+    )
+    fake_brew.chmod(0o755)
+
+    # Case A: PKG_CONFIG_PATH empty, pkg-config absent while pkgconf present -> creates shim
+    fake_pkgconf = fake_bin_dir / "pkgconf"
+    fake_pkgconf.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    fake_pkgconf.chmod(0o755)
+    monkeypatch.delenv("PKG_CONFIG_PATH", raising=False)
+    monkeypatch.setattr(
+        shutil,
+        "which",
+        lambda name: str(fake_pkgconf) if name == "pkgconf" else None,
+    )
+    shim_bin = tmp_path / "shim_bin"
+    assert (
+        ci_macos_setup.run(
+            [
+                "brew-deps",
+                "--packages",
+                "cmake",
+                "libffi",
+                "pkgconf",
+                "--bin-dir",
+                str(shim_bin),
+                "--github-env",
+                str(gh_env_file),
+                "--github-path",
+                str(gh_path_file),
+            ]
+        )
+        == 0
+    )
+    assert (shim_bin / "pkg-config").is_symlink()
+
+    # Case B: PKG_CONFIG_PATH already set, shim already exists, all packages already installed, pkgconf also None branch
+    brew_list_file.write_text("cmake\nlibffi\nninja\npkgconf\n", encoding="utf-8")
+    monkeypatch.setenv("PKG_CONFIG_PATH", "/existing/pc")
+    assert (
+        ci_macos_setup.run(
+            [
+                "brew-deps",
+                "--packages",
+                "cmake",
+                "libffi",
+                "pkgconf",
+                "--bin-dir",
+                str(shim_bin),
+                "--github-env",
+                str(gh_env_file),
+                "--github-path",
+                str(gh_path_file),
+            ]
+        )
+        == 0
+    )
+    assert "/existing/pc" in gh_env_file.read_text(encoding="utf-8")
+
+    # Case C: no libffi in packages, pkg-config missing AND pkgconf missing
+    monkeypatch.setattr(shutil, "which", lambda name: None)
+    assert (
+        ci_macos_setup.install_brew_dependencies(
+            ["cmake", "pkgconf"], shim_bin, None, None
+        )
+        == []
+    )
+
+    # setup_macos_ocaml: cold init + cold switch + empty pin-repo error + valid pin-repo + warm init/switch
+    opam_root = tmp_path / "opam_root"
+    empty_repo = tmp_path / "empty_repo"
+    empty_repo.mkdir()
+    assert (
+        ci_macos_setup.run(
+            [
+                "setup-ocaml",
+                "--ocaml-version",
+                "5.5.x",
+                "--opam-root",
+                str(opam_root),
+                "--bin-dir",
+                str(local_bin),
+                "--arch",
+                "x86_64",
+                "--pin-repo",
+                str(empty_repo),
+            ]
+        )
+        == 1
+    )
+
+    # Warm opam_root/config + warm switch-config + empty PATH branch + valid pin-repo + no pin-repo
+    (opam_root / "default" / ".opam-switch").mkdir(parents=True)
+    (opam_root / "config").write_text('opam-version: "2.0"\n', encoding="utf-8")
+    (opam_root / "default" / ".opam-switch" / "switch-config").write_text(
+        'opam-version: "2.0"\n', encoding="utf-8"
+    )
+    valid_repo = tmp_path / "valid_repo"
+    valid_repo.mkdir()
+    (valid_repo / "ocaml-orm.opam").write_text(
+        'opam-version: "2.0"\n', encoding="utf-8"
+    )
+    monkeypatch.setenv("PATH", "")
+    assert (
+        ci_macos_setup.run(
+            [
+                "setup-ocaml",
+                "--ocaml-version",
+                "5.5.x",
+                "--opam-root",
+                str(opam_root),
+                "--bin-dir",
+                str(local_bin),
+                "--arch",
+                "arm64",
+                "--pin-repo",
+                str(valid_repo),
+                "--github-env",
+                str(gh_env_file),
+                "--github-path",
+                str(gh_path_file),
+            ]
+        )
+        == 0
+    )
+    assert (
+        ci_macos_setup.run(
+            [
+                "setup-ocaml",
+                "--ocaml-version",
+                "5.5.x",
+                "--opam-root",
+                str(opam_root),
+                "--bin-dir",
+                str(local_bin),
+                "--arch",
+                "arm64",
+            ]
+        )
+        == 0
+    )
+
+
 def test_cli_entrypoints_dunder_main(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Execute ``main()`` and ``__name__ == '__main__'`` across all four CLI scripts.
+    """Execute ``main()`` and ``__name__ == '__main__'`` across all five CLI scripts.
 
     @param tmp_path Pytest temporary directory fixture.
     @param monkeypatch Pytest monkeypatch fixture.
@@ -980,11 +1332,22 @@ def test_cli_entrypoints_dunder_main(
     src_repo.mkdir()
     (src_repo / "README.md").write_text("# hi\n", encoding="utf-8")
 
+    dunder_tools = tmp_path / "dunder_tools"
+    dunder_tools.mkdir()
+    fake_brew_main = dunder_tools / "brew"
+    fake_brew_main.write_text("#!/bin/sh\necho cmake\nexit 0\n", encoding="utf-8")
+    fake_brew_main.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{dunder_tools}:{os.environ.get('PATH', '')}")
+
     # Pre-populate sys.path and verify branch when _REPO_ROOT is absent from sys.path
     repo_root = Path(__file__).resolve().parent.parent.parent
     script_targets: list[tuple[Path, list[str]]] = [
         (repo_root / "scripts" / "check_python_docs.py", [str(ok_py)]),
         (repo_root / "scripts" / "check_enum_returns_clang.py", [str(ok_c)]),
+        (
+            repo_root / "scripts" / "ci_macos_setup.py",
+            ["brew-deps", "--packages", "cmake"],
+        ),
         (
             repo_root / "scripts" / "generate_undercovered.py",
             ["--doc", "--roots", str(ok_c), "--report", str(rep_md)],
