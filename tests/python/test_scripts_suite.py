@@ -1070,65 +1070,108 @@ def test_ci_macos_setup_all_branches(
         ci_macos_setup.download_bytes("https://example.com/file")
     assert dl_err.value.kind == ci_macos_setup.CiSetupErrorKind.DOWNLOAD_FAILED
 
-    # verify_gpg_signature: valid fingerprint, wrong fingerprint, and missing VALIDSIG line
-    fake_bin_dir = tmp_path / "fake_tools"
-    fake_bin_dir.mkdir()
-    gpg_mode_file = tmp_path / "gpg_mode.txt"
-    fake_gpg = fake_bin_dir / "gpg"
-    fake_gpg.write_text(
-        "#!/bin/sh\n"
-        f'MODE="$(cat "{gpg_mode_file}")"\n'
-        'for arg in "$@"; do\n'
-        '  if [ "$arg" = "--verify" ]; then\n'
-        '    if [ "$MODE" = "ok" ]; then\n'
-        '      echo "[GNUPG:] NEWSIG"\n'
-        f'      echo "[GNUPG:] VALIDSIG DEADBEEF 2026-01-01 0 0 0 0 0 0 {ci_macos_setup.OPAM_DEV_PUBKEY_FINGERPRINT}"\n'
-        '    elif [ "$MODE" = "bad_fp" ]; then\n'
-        '      echo "[GNUPG:] VALIDSIG DEADBEEF 2026-01-01 0000000000000000000000000000000000000000"\n'
-        "    else\n"
-        '      echo "[GNUPG:] NEWSIG"\n'
-        "    fi\n"
-        "    exit 0\n"
-        "  fi\n"
-        "done\n"
-        "exit 0\n",
-        encoding="utf-8",
-    )
-    fake_gpg.chmod(0o755)
-    fake_gpgconf = fake_bin_dir / "gpgconf"
-    fake_gpgconf.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
-    fake_gpgconf.chmod(0o755)
+    # verify_gpg_signature: valid fingerprint, wrong fingerprint, missing VALIDSIG, and missing gpgconf
+    fake_state: dict[str, Any] = {
+        "gpg_mode": "no_validsig",
+        "brew_installed": ["cmake", "ninja", "pkgconf"],
+        "opam_calls": [],
+    }
 
-    monkeypatch.setenv("PATH", f"{fake_bin_dir}:{os.environ.get('PATH', '')}")
+    def fake_ci_subprocess_run(
+        cmd: list[str],
+        env: dict[str, str] | None = None,
+        check: bool = False,
+        text: bool = True,
+        capture_output: bool = True,
+    ) -> subprocess.CompletedProcess[str]:
+        """Cross-platform stand-in for ``gpg``, ``gpgconf``, ``brew``, and ``opam`` subprocesses.
+
+        @param cmd Command and argument vector passed to ``subprocess.run``.
+        @param env Optional environment dictionary passed to the child process.
+        @param check Ignored check flag (always ``False`` in ``ci_macos_setup``).
+        @param text Ignored text-mode flag.
+        @param capture_output Whether ``stdout``/``stderr`` are captured.
+        @return Simulated ``subprocess.CompletedProcess[str]`` result.
+        """
+        del check, text, capture_output
+        exe = Path(cmd[0]).stem.lower()
+        if exe == "gpg":
+            if "--verify" in cmd:
+                mode = str(fake_state["gpg_mode"])
+                if mode == "ok":
+                    out_txt = (
+                        "[GNUPG:] NEWSIG\n"
+                        f"[GNUPG:] VALIDSIG DEADBEEF 2026-01-01 0 0 0 0 0 0 "
+                        f"{ci_macos_setup.OPAM_DEV_PUBKEY_FINGERPRINT}\n"
+                    )
+                elif mode == "bad_fp":
+                    out_txt = (
+                        "[GNUPG:] VALIDSIG DEADBEEF 2026-01-01 "
+                        "0000000000000000000000000000000000000000\n"
+                    )
+                else:
+                    out_txt = "[GNUPG:] NEWSIG\n"
+                return subprocess.CompletedProcess(list(cmd), 0, out_txt, "")
+            return subprocess.CompletedProcess(list(cmd), 0, "", "")
+
+        if exe == "gpgconf":
+            if fake_state["gpg_mode"] == "no_validsig":
+                raise FileNotFoundError("gpgconf absent on host")
+            return subprocess.CompletedProcess(list(cmd), 0, "", "")
+
+        if exe == "brew":
+            sub = cmd[1] if len(cmd) > 1 else ""
+            if sub == "list":
+                joined = "\n".join(fake_state["brew_installed"]) + "\n"
+                return subprocess.CompletedProcess(list(cmd), 0, joined, "")
+            if sub == "--prefix":
+                return subprocess.CompletedProcess(
+                    list(cmd), 0, f"{tmp_path / 'opt_libffi'}\n", ""
+                )
+            return subprocess.CompletedProcess(list(cmd), 0, "", "")
+
+        # Simulated opam 2.6.1 enforcing strict OPAMSWITCH bare-root validation
+        sub = cmd[1] if len(cmd) > 1 else ""
+        fake_state["opam_calls"].append((sub, list(cmd), dict(env or {})))
+        if sub in {"init", "update", "show"} or (sub == "switch" and "create" in cmd):
+            assert env is not None
+            assert "OPAMSWITCH" not in env
+            assert env.get("OPAMNODEPEXTS") == "1"
+        if sub == "pin":
+            assert env is not None
+            assert env.get("OPAMSWITCH") == "default"
+        if sub == "show":
+            assert "--color=never" in cmd
+            colored = (
+                "\x1b[90m5.4.1\x1b[0m  \x1b[90m5.5.0~rc1\x1b[0m  "
+                "\x1b[m5.5.0\x1b[0m  \x1b[01;35m5.5.2\x1b[0m\n"
+            )
+            return subprocess.CompletedProcess(list(cmd), 0, colored, "")
+        return subprocess.CompletedProcess(list(cmd), 0, "", "")
+
+    monkeypatch.setattr(subprocess, "run", fake_ci_subprocess_run)
     dummy_file = tmp_path / "dummy"
     dummy_file.write_bytes(b"x")
 
-    gpg_mode_file.write_text("no_validsig", encoding="utf-8")
+    fake_state["gpg_mode"] = "no_validsig"
     with pytest.raises(ci_macos_setup.CiSetupError) as gpg_err1:
         ci_macos_setup.verify_gpg_signature(dummy_file, dummy_file, dummy_file)
     assert gpg_err1.value.kind == ci_macos_setup.CiSetupErrorKind.GPG_VERIFICATION
 
-    gpg_mode_file.write_text("bad_fp", encoding="utf-8")
+    fake_state["gpg_mode"] = "bad_fp"
     with pytest.raises(ci_macos_setup.CiSetupError) as gpg_err2:
         ci_macos_setup.verify_gpg_signature(dummy_file, dummy_file, dummy_file)
     assert gpg_err2.value.kind == ci_macos_setup.CiSetupErrorKind.GPG_VERIFICATION
 
-    gpg_mode_file.write_text("ok", encoding="utf-8")
+    fake_state["gpg_mode"] = "ok"
     ci_macos_setup.verify_gpg_signature(dummy_file, dummy_file, dummy_file)
 
     # ensure_opam_binary: cold download + warm executable fast-path
-    opam_script_body = (
-        b"#!/bin/sh\n"
-        b'if [ "$1" = "show" ]; then\n'
-        b'  echo "5.4.1  5.5.0~rc1  5.5.0  5.5.2"\n'
-        b"  exit 0\n"
-        b"fi\n"
-        b"exit 0\n"
-    )
+    opam_stub_bytes = b"OPAM_BINARY_STUB"
     monkeypatch.setattr(
         urllib.request,
         "urlopen",
-        lambda req, timeout=60.0: _FakeHttpResp(opam_script_body),
+        lambda req, timeout=60.0: _FakeHttpResp(opam_stub_bytes),
     )
     local_bin = tmp_path / "local_bin"
     opam_exe = ci_macos_setup.ensure_opam_binary(local_bin, "2.6.1", "x86_64")
@@ -1137,10 +1180,12 @@ def test_ci_macos_setup_all_branches(
     # Second call hits already-installed fast path
     assert ci_macos_setup.ensure_opam_binary(local_bin, "2.6.1", "x86_64") == opam_exe
 
-    # resolve_ocaml_compiler_version: exact match, missing exact, bad selector, range match, missing range
+    # resolve_ocaml_compiler_version: exact, ANSI-colored tokens, missing exact, bad selector, range, missing range
     avail = "5.4.1  5.5.0~alpha1  5.5.0  5.5.2  5.6.0~alpha1"
+    avail_ansi = "\x1b[90m5.5.0~rc1\x1b[0m  \x1b[m5.5.0\x1b[0m  \x1b[01;35m5.5.2\x1b[0m"
     assert ci_macos_setup.resolve_ocaml_compiler_version("5.5.0", avail) == "5.5.0"
     assert ci_macos_setup.resolve_ocaml_compiler_version("5.5.x", avail) == "5.5.2"
+    assert ci_macos_setup.resolve_ocaml_compiler_version("5.5.x", avail_ansi) == "5.5.2"
     assert ci_macos_setup.resolve_ocaml_compiler_version("5.5", avail) == "5.5.2"
     with pytest.raises(ci_macos_setup.CiSetupError):
         ci_macos_setup.resolve_ocaml_compiler_version("5.5.9", avail)
@@ -1153,27 +1198,11 @@ def test_ci_macos_setup_all_branches(
     with pytest.raises(ci_macos_setup.CiSetupError):
         ci_macos_setup.install_brew_dependencies([], local_bin, None, None)
 
-    fake_brew = fake_bin_dir / "brew"
-    brew_list_file = tmp_path / "brew_installed.txt"
-    brew_list_file.write_text("cmake\nninja\npkgconf\n", encoding="utf-8")
-    fake_brew.write_text(
-        "#!/bin/sh\n"
-        'if [ "$1" = "list" ]; then\n'
-        f'  cat "{brew_list_file}"\n'
-        "  exit 0\n"
-        'elif [ "$1" = "--prefix" ]; then\n'
-        f'  echo "{tmp_path}/opt_libffi"\n'
-        "  exit 0\n"
-        "fi\n"
-        "exit 0\n",
-        encoding="utf-8",
-    )
-    fake_brew.chmod(0o755)
-
     # Case A: PKG_CONFIG_PATH empty, pkg-config absent while pkgconf present -> creates shim
+    fake_bin_dir = tmp_path / "fake_tools"
+    fake_bin_dir.mkdir()
     fake_pkgconf = fake_bin_dir / "pkgconf"
-    fake_pkgconf.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
-    fake_pkgconf.chmod(0o755)
+    fake_pkgconf.write_text("stub\n", encoding="utf-8")
     monkeypatch.delenv("PKG_CONFIG_PATH", raising=False)
     monkeypatch.setattr(
         shutil,
@@ -1201,8 +1230,8 @@ def test_ci_macos_setup_all_branches(
     )
     assert (shim_bin / "pkg-config").is_symlink()
 
-    # Case B: PKG_CONFIG_PATH already set, shim already exists, all packages already installed, pkgconf also None branch
-    brew_list_file.write_text("cmake\nlibffi\nninja\npkgconf\n", encoding="utf-8")
+    # Case B: PKG_CONFIG_PATH already set, shim already exists, all packages already installed
+    fake_state["brew_installed"] = ["cmake", "libffi", "ninja", "pkgconf"]
     monkeypatch.setenv("PKG_CONFIG_PATH", "/existing/pc")
     assert (
         ci_macos_setup.run(
@@ -1233,7 +1262,8 @@ def test_ci_macos_setup_all_branches(
         == []
     )
 
-    # setup_macos_ocaml: cold init + cold switch + empty pin-repo error + valid pin-repo + warm init/switch
+    # setup_macos_ocaml: cold init + cold switch (even when stale OPAMSWITCH exists in parent env!) + empty pin-repo error
+    monkeypatch.setenv("OPAMSWITCH", "stale_parent_switch")
     opam_root = tmp_path / "opam_root"
     empty_repo = tmp_path / "empty_repo"
     empty_repo.mkdir()
@@ -1255,6 +1285,8 @@ def test_ci_macos_setup_all_branches(
         )
         == 1
     )
+    recorded_subs = [entry[0] for entry in fake_state["opam_calls"]]
+    assert recorded_subs == ["init", "show", "switch"]
 
     # Warm opam_root/config + warm switch-config + empty PATH branch + valid pin-repo + no pin-repo
     (opam_root / "default" / ".opam-switch").mkdir(parents=True)
@@ -1290,6 +1322,8 @@ def test_ci_macos_setup_all_branches(
         )
         == 0
     )
+    assert "OPAMSWITCH=default\n" in gh_env_file.read_text(encoding="utf-8")
+    assert "OPAMNODEPEXTS=1\n" in gh_env_file.read_text(encoding="utf-8")
     assert (
         ci_macos_setup.run(
             [
@@ -1332,12 +1366,22 @@ def test_cli_entrypoints_dunder_main(
     src_repo.mkdir()
     (src_repo / "README.md").write_text("# hi\n", encoding="utf-8")
 
-    dunder_tools = tmp_path / "dunder_tools"
-    dunder_tools.mkdir()
-    fake_brew_main = dunder_tools / "brew"
-    fake_brew_main.write_text("#!/bin/sh\necho cmake\nexit 0\n", encoding="utf-8")
-    fake_brew_main.chmod(0o755)
-    monkeypatch.setenv("PATH", f"{dunder_tools}:{os.environ.get('PATH', '')}")
+    real_subprocess_run = subprocess.run
+
+    def run_with_fake_brew(
+        cmd: list[str], **kw: Any
+    ) -> subprocess.CompletedProcess[Any]:
+        """Intercept ``brew`` invocations across POSIX and Windows while forwarding other tools.
+
+        @param cmd Command vector passed to ``subprocess.run``.
+        @param kw Forwarded ``subprocess.run`` keyword arguments.
+        @return Simulated ``brew`` result or real ``subprocess.run`` result.
+        """
+        if cmd and Path(cmd[0]).stem.lower() == "brew":
+            return subprocess.CompletedProcess(list(cmd), 0, "cmake\n", "")
+        return real_subprocess_run(cmd, **kw)
+
+    monkeypatch.setattr(subprocess, "run", run_with_fake_brew)
 
     # Pre-populate sys.path and verify branch when _REPO_ROOT is absent from sys.path
     repo_root = Path(__file__).resolve().parent.parent.parent

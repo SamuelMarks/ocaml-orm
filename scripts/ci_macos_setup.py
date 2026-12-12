@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import os
 import platform
 import re
@@ -30,6 +31,7 @@ BREW_NON_UPGRADE_ENV: dict[str, str] = {
     "HOMEBREW_NO_ENV_HINTS": "1",
 }
 
+ANSI_CSI_RE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 STABLE_SEMVER_RE = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
 RANGE_WILDCARD_RE = re.compile(r"^(\d+)\.(\d+)(?:\.x)?$")
 
@@ -217,11 +219,12 @@ def verify_gpg_signature(
                 f"expected {expected_fingerprint!r}",
             )
     finally:
-        subprocess.run(
-            ["gpgconf", "--homedir", str(gpg_home), "--kill", "all"],
-            check=False,
-            capture_output=True,
-        )
+        with contextlib.suppress(OSError):
+            subprocess.run(
+                ["gpgconf", "--homedir", str(gpg_home), "--kill", "all"],
+                check=False,
+                capture_output=True,
+            )
         shutil.rmtree(gpg_home, ignore_errors=True)
 
 
@@ -272,8 +275,9 @@ def resolve_ocaml_compiler_version(version_spec: str, available_versions: str) -
     @param available_versions Whitespace-separated ``opam show --field=all-versions`` output.
     @return Highest matching stable ``major.minor.patch`` version string.
     """
-    spec = version_spec.strip()
-    tokens = [tok.strip() for tok in available_versions.split() if tok.strip()]
+    spec = ANSI_CSI_RE.sub("", version_spec).strip()
+    cleaned_available = ANSI_CSI_RE.sub("", available_versions)
+    tokens = [tok.strip() for tok in cleaned_available.split() if tok.strip()]
     exact_match = STABLE_SEMVER_RE.match(spec)
     if exact_match is not None:
         if spec in tokens:
@@ -385,12 +389,12 @@ def setup_macos_ocaml(
     @return Path to the active switch's ``bin`` directory (``<opam_root>/<switch>/bin``).
     """
     opam_bin = ensure_opam_binary(bin_dir=bin_dir, opam_version=opam_version, arch=arch)
-    opam_vars: dict[str, str] = {
+    root_opam_vars: dict[str, str] = {
         **BREW_NON_UPGRADE_ENV,
         "OPAMROOT": str(opam_root),
-        "OPAMSWITCH": switch,
         "OPAMYES": "1",
         "OPAMCONFIRMLEVEL": "unsafe-yes",
+        "OPAMNODEPEXTS": "1",
         "OPAMCOLOR": "always",
         "OPAMERRLOGLEN": "0",
         "OPAMEXTERNALSOLVER": "builtin-0install",
@@ -399,10 +403,13 @@ def setup_macos_ocaml(
         "OPAMSOLVERTIMEOUT": "600",
     }
     existing_path = os.environ.get("PATH", "")
-    child_env: dict[str, str] = {
-        **os.environ,
-        **opam_vars,
-        "PATH": f"{bin_dir}:{existing_path}" if existing_path else str(bin_dir),
+    inherited_env = {k: v for k, v in os.environ.items() if k != "OPAMSWITCH"}
+    root_env: dict[str, str] = {
+        **inherited_env,
+        **root_opam_vars,
+        "PATH": (
+            f"{bin_dir}{os.pathsep}{existing_path}" if existing_path else str(bin_dir)
+        ),
     }
 
     if not (opam_root / "config").is_file():
@@ -414,17 +421,24 @@ def setup_macos_ocaml(
                 f"--root={opam_root}",
                 "--bare",
                 "--no-setup",
+                "--disable-sandboxing",
                 "--yes",
                 "default",
                 OPAM_DEFAULT_REPO_URL,
             ],
-            env=child_env,
+            env=root_env,
             capture=False,
         )
     else:
         run_checked(
-            [str(opam_bin), "update", f"--root={opam_root}", "--yes"],
-            env=child_env,
+            [
+                str(opam_bin),
+                "update",
+                f"--root={opam_root}",
+                "--repositories",
+                "--yes",
+            ],
+            env=root_env,
             capture=False,
         )
 
@@ -435,10 +449,11 @@ def setup_macos_ocaml(
                 str(opam_bin),
                 "show",
                 f"--root={opam_root}",
+                "--color=never",
                 "--field=all-versions",
                 "ocaml-base-compiler",
             ],
-            env=child_env,
+            env=root_env,
         )
         resolved = resolve_ocaml_compiler_version(ocaml_version, avail_out)
         run_checked(
@@ -451,9 +466,18 @@ def setup_macos_ocaml(
                 f"--packages=ocaml-base-compiler.{resolved}",
                 "--yes",
             ],
-            env=child_env,
+            env=root_env,
             capture=False,
         )
+
+    opam_vars: dict[str, str] = {
+        **root_opam_vars,
+        "OPAMSWITCH": switch,
+    }
+    switch_env: dict[str, str] = {
+        **root_env,
+        "OPAMSWITCH": switch,
+    }
 
     if pin_repo is not None:
         opam_files = sorted(pin_repo.glob("*.opam"))
@@ -476,7 +500,7 @@ def setup_macos_ocaml(
                     f"{pkg_name}.dev",
                     str(pin_repo.resolve()),
                 ],
-                env=child_env,
+                env=switch_env,
                 capture=False,
             )
 

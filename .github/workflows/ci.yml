@@ -80,10 +80,10 @@ jobs:
         with:
           path: ~/.opam
           key: >-
-            opam-macos-v1-${{ runner.os }}-${{ runner.arch }}-${{ env.OCAML_VERSION }}-${{
+            opam-macos-v2-${{ runner.os }}-${{ runner.arch }}-${{ env.OCAML_VERSION }}-${{
             hashFiles('ocaml-orm.opam') }}
           restore-keys: |
-            opam-macos-v1-${{ runner.os }}-${{ runner.arch }}-${{ env.OCAML_VERSION }}-
+            opam-macos-v2-${{ runner.os }}-${{ runner.arch }}-${{ env.OCAML_VERSION }}-
 
       - name: Set up OCaml ${{ env.OCAML_VERSION }} (macOS)
         if: runner.os == 'macOS'
@@ -255,11 +255,13 @@ jobs:
           python-version: ${{ matrix.python-version }}
 
       - name: Install Python package & dev dependencies
+        shell: bash
         run: |
           python -m pip install --upgrade pip hatchling
           python -m pip install -e ".[dev]"
 
       - name: Run ruff format, strongest ruff lints, strict mypy & 100% doc check
+        shell: bash
         run: |
           ruff format --check scripts tests/python
           ruff check scripts tests/python
@@ -267,6 +269,7 @@ jobs:
           python scripts/check_python_docs.py scripts tests/python
 
       - name: Run pytest with 100% line & branch coverage
+        shell: bash
         run: |
           python -m coverage run --branch --source=scripts -m pytest -q tests/python
           python -m coverage report --fail-under=100 --show-missing
@@ -359,10 +362,10 @@ jobs:
         with:
           path: ~/.opam
           key: >-
-            opam-macos-v1-${{ matrix.os_name }}-${{ matrix.arch }}-${{ env.OCAML_VERSION }}-${{
+            opam-macos-v2-${{ matrix.os_name }}-${{ matrix.arch }}-${{ env.OCAML_VERSION }}-${{
             hashFiles('ocaml-orm.opam') }}
           restore-keys: |
-            opam-macos-v1-${{ matrix.os_name }}-${{ matrix.arch }}-${{ env.OCAML_VERSION }}-
+            opam-macos-v2-${{ matrix.os_name }}-${{ matrix.arch }}-${{ env.OCAML_VERSION }}-
 
       - name: Set up OCaml ${{ env.OCAML_VERSION }} (macOS)
         if: matrix.os_name == 'macos'
