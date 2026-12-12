@@ -10,6 +10,7 @@ import stat
 import subprocess
 import sys
 import tarfile
+import time
 import urllib.error
 import urllib.request
 import zipfile
@@ -22,6 +23,7 @@ import pytest
 from scripts import (
     check_enum_returns_clang,
     check_python_docs,
+    ci_linux_setup,
     ci_macos_setup,
     generate_undercovered,
     libclang_loader,
@@ -30,15 +32,16 @@ from scripts import (
 
 
 def test_scripts_package_exports() -> None:
-    """Verify ``scripts.__init__`` exports all six tool modules.
+    """Verify ``scripts.__init__`` exports all seven tool modules.
 
     @return ``None``.
     """
     import scripts
 
     assert "package_release" in scripts.__all__
+    assert "ci_linux_setup" in scripts.__all__
     assert "ci_macos_setup" in scripts.__all__
-    assert len(scripts.__all__) == 6
+    assert len(scripts.__all__) == 7
 
 
 def test_libclang_loader_all_branches(tmp_path: Path) -> None:
@@ -1342,10 +1345,336 @@ def test_ci_macos_setup_all_branches(
     )
 
 
+def test_ci_linux_setup_all_branches(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Exercise every function, error kind, and branch in ``ci_linux_setup``.
+
+    @param tmp_path Pytest temporary directory fixture.
+    @param monkeypatch Pytest monkeypatch fixture.
+    @return ``None``.
+    """
+    # is_official_ubuntu_uri: empty, /etc/apt mirrorlist, mirror+http, mirror://, non-http, ubuntu.com, subdomain, third-party
+    assert not ci_linux_setup.is_official_ubuntu_uri("   ")
+    assert ci_linux_setup.is_official_ubuntu_uri("mirror+file:/etc/apt/apt-mirrors.txt")
+    assert ci_linux_setup.is_official_ubuntu_uri("file:/etc/apt/apt-mirrors.txt")
+    assert not ci_linux_setup.is_official_ubuntu_uri("file:/opt/custom-apt/repo")
+    assert ci_linux_setup.is_official_ubuntu_uri(
+        "mirror+https://mirrors.ubuntu.com/mirrors.txt"
+    )
+    assert ci_linux_setup.is_official_ubuntu_uri(
+        "mirror://mirrors.ubuntu.com/mirrors.txt"
+    )
+    assert not ci_linux_setup.is_official_ubuntu_uri("cdrom:[Ubuntu_24.04_LTS]/")
+    assert ci_linux_setup.is_official_ubuntu_uri("http://ubuntu.com/ubuntu")
+    assert ci_linux_setup.is_official_ubuntu_uri(
+        "http://us-east-1.ec2.archive.ubuntu.com/ubuntu"
+    )
+    assert ci_linux_setup.is_official_ubuntu_uri(
+        "http://ports.ubuntu.com/ubuntu-ports/"
+    )
+    assert not ci_linux_setup.is_official_ubuntu_uri(
+        "https://packages.microsoft.com/ubuntu/24.04/prod"
+    )
+    assert not ci_linux_setup.is_official_ubuntu_uri(
+        "https://ppa.launchpadcontent.net/git-core/ppa/ubuntu"
+    )
+
+    # extract_apt_uris: DEB822 .sources (comments, blank lines, multi-line URIs, non-URI indented lines, malformed line) & one-line .list
+    deb822_text = (
+        "# Ubuntu DEB822 config\n"
+        "Types: deb\n"
+        "  indented-under-types\n"
+        "URIs: mirror+file:/etc/apt/apt-mirrors.txt\n"
+        "  # comment inside URIs block\n"
+        "  http://security.ubuntu.com/ubuntu/\n"
+        "Suites: noble noble-updates\n"
+        "\n"
+        "MalformedLineWithoutColon\n"
+        "URIs:\n"
+        "  http://ports.ubuntu.com/ubuntu-ports/\n"
+    )
+    assert ci_linux_setup.extract_apt_uris("ubuntu.sources", deb822_text) == [
+        "mirror+file:/etc/apt/apt-mirrors.txt",
+        "http://security.ubuntu.com/ubuntu/",
+        "http://ports.ubuntu.com/ubuntu-ports/",
+    ]
+    assert ci_linux_setup.extract_apt_uris("empty.sources", "") == []
+
+    list_text = (
+        "# Comment header\n"
+        "\n"
+        "deb [arch=amd64,arm64 signed-by=/usr/share/keyrings/ms.gpg] "
+        "https://packages.microsoft.com/ubuntu/24.04/prod noble main # inline\n"
+        "deb-src http://archive.ubuntu.com/ubuntu noble main\n"
+        "invalid line\n"
+    )
+    assert ci_linux_setup.extract_apt_uris("microsoft-prod.list", list_text) == [
+        "https://packages.microsoft.com/ubuntu/24.04/prod",
+        "http://archive.ubuntu.com/ubuntu",
+    ]
+
+    # read_text_checked & unlink_checked error branches
+    missing_file = tmp_path / "does_not_exist.list"
+    with pytest.raises(ci_linux_setup.CiLinuxSetupError) as rd_err:
+        ci_linux_setup.read_text_checked(missing_file)
+    assert rd_err.value.kind == ci_linux_setup.CiLinuxSetupErrorKind.FILESYSTEM_ERROR
+
+    with pytest.raises(ci_linux_setup.CiLinuxSetupError) as ul_err:
+        ci_linux_setup.unlink_checked(missing_file)
+    assert ul_err.value.kind == ci_linux_setup.CiLinuxSetupErrorKind.FILESYSTEM_ERROR
+
+    # prune_third_party_apt_sources: missing sources.list & missing sources.list.d
+    assert (
+        ci_linux_setup.prune_third_party_apt_sources(
+            sources_list=tmp_path / "absent_sources.list",
+            sources_list_d=tmp_path / "absent_sources.list.d",
+        )
+        == []
+    )
+
+    # Safety guard: non-Ubuntu host with 0 official Ubuntu URIs refuses to delete repositories
+    debian_d = tmp_path / "debian_sources.list.d"
+    debian_d.mkdir()
+    debian_file = debian_d / "debian.list"
+    debian_file.write_text(
+        "deb http://deb.debian.org/debian bookworm main\n", encoding="utf-8"
+    )
+    assert (
+        ci_linux_setup.prune_third_party_apt_sources(
+            sources_list=tmp_path / "absent_sources.list",
+            sources_list_d=debian_d,
+        )
+        == []
+    )
+    assert debian_file.is_file()
+
+    # Ubuntu 24.04 layout: primary sources.list + ubuntu.sources + comment-only.list + ignored .save + subdir + microsoft-prod.list
+    etc_apt = tmp_path / "etc_apt"
+    etc_apt.mkdir()
+    primary_list = etc_apt / "sources.list"
+    primary_list.write_text(
+        "deb http://archive.ubuntu.com/ubuntu noble main\n"
+        "deb https://thirdparty.example.org/apt noble main\n",
+        encoding="utf-8",
+    )
+    dropin_d = etc_apt / "sources.list.d"
+    dropin_d.mkdir()
+    (dropin_d / "subdir.list").mkdir()
+    (dropin_d / "backup.list.save").write_text("ignored\n", encoding="utf-8")
+    (dropin_d / "comments.list").write_text("# comment only\n", encoding="utf-8")
+    ubuntu_sources = dropin_d / "ubuntu.sources"
+    ubuntu_sources.write_text(
+        "Types: deb\nURIs: mirror+file:/etc/apt/apt-mirrors.txt\nSuites: noble\n",
+        encoding="utf-8",
+    )
+    ms_list = dropin_d / "microsoft-prod.list"
+    ms_list.write_text(
+        "deb [arch=amd64] https://packages.microsoft.com/ubuntu/24.04/prod noble main\n",
+        encoding="utf-8",
+    )
+    pruned_paths = ci_linux_setup.prune_third_party_apt_sources(
+        sources_list=primary_list,
+        sources_list_d=dropin_d,
+    )
+    assert pruned_paths == [ms_list]
+    assert not ms_list.exists()
+    assert ubuntu_sources.is_file()
+    # Second call finds zero third-party candidates
+    assert (
+        ci_linux_setup.prune_third_party_apt_sources(
+            sources_list=primary_list,
+            sources_list_d=dropin_d,
+        )
+        == []
+    )
+
+    # clear_apt_lists_cache: absent dir + dir with lock, cached index, partial/index, partial/lock, partial/nested
+    assert ci_linux_setup.clear_apt_lists_cache(tmp_path / "no_lists") == 0
+    lists_dir = tmp_path / "apt_lists"
+    partial_dir = lists_dir / "partial"
+    (partial_dir / "nested").mkdir(parents=True)
+    (lists_dir / "lock").write_text("", encoding="utf-8")
+    (lists_dir / "archive.ubuntu.com_InRelease").write_text("idx", encoding="utf-8")
+    (partial_dir / "lock").write_text("", encoding="utf-8")
+    (partial_dir / "packages.microsoft.com_InRelease.FAILED").write_text(
+        "403", encoding="utf-8"
+    )
+    assert ci_linux_setup.clear_apt_lists_cache(lists_dir) == 2
+    assert (lists_dir / "lock").is_file()
+    assert (partial_dir / "lock").is_file()
+    assert not (lists_dir / "archive.ubuntu.com_InRelease").exists()
+    assert not (partial_dir / "packages.microsoft.com_InRelease.FAILED").exists()
+
+    # run_checked: real subprocess success (capture=True & capture=False), OSError, non-zero (capture=True with & without msg, capture=False)
+    assert (
+        ci_linux_setup.run_checked([sys.executable, "-c", "print('linux-ok')"])
+        == "linux-ok"
+    )
+    assert (
+        ci_linux_setup.run_checked([sys.executable, "-c", "pass"], capture=False) == ""
+    )
+    with pytest.raises(ci_linux_setup.CiLinuxSetupError) as exec_os_err:
+        ci_linux_setup.run_checked(["/__nonexistent_ocaml_orm_linux_bin__"])
+    assert exec_os_err.value.kind == ci_linux_setup.CiLinuxSetupErrorKind.COMMAND_FAILED
+
+    with pytest.raises(ci_linux_setup.CiLinuxSetupError) as fail_detail:
+        ci_linux_setup.run_checked(
+            [
+                sys.executable,
+                "-c",
+                "import sys; sys.stderr.write('E: 403\\n'); sys.exit(100)",
+            ]
+        )
+    assert "E: 403" in fail_detail.value.message
+
+    with pytest.raises(ci_linux_setup.CiLinuxSetupError) as fail_silent_cap:
+        ci_linux_setup.run_checked([sys.executable, "-c", "import sys; sys.exit(2)"])
+    assert "status 2" in fail_silent_cap.value.message
+
+    with pytest.raises(ci_linux_setup.CiLinuxSetupError) as fail_nocap2:
+        ci_linux_setup.run_checked(
+            [sys.executable, "-c", "import sys; sys.exit(100)"], capture=False
+        )
+    assert fail_nocap2.value.kind == ci_linux_setup.CiLinuxSetupErrorKind.COMMAND_FAILED
+
+    # install_apt_dependencies argument validation
+    with pytest.raises(ci_linux_setup.CiLinuxSetupError) as empty_pkg_err:
+        ci_linux_setup.install_apt_dependencies(["   "])
+    assert (
+        empty_pkg_err.value.kind
+        == ci_linux_setup.CiLinuxSetupErrorKind.INVALID_ARGUMENT
+    )
+
+    with pytest.raises(ci_linux_setup.CiLinuxSetupError) as bad_retry_err:
+        ci_linux_setup.install_apt_dependencies(["cmake"], retries=0)
+    assert (
+        bad_retry_err.value.kind
+        == ci_linux_setup.CiLinuxSetupErrorKind.INVALID_ARGUMENT
+    )
+
+    with pytest.raises(ci_linux_setup.CiLinuxSetupError) as bad_delay_err:
+        ci_linux_setup.install_apt_dependencies(["cmake"], retry_delay_sec=-1.0)
+    assert (
+        bad_delay_err.value.kind
+        == ci_linux_setup.CiLinuxSetupErrorKind.INVALID_ARGUMENT
+    )
+
+    # Simulated apt-get: transient failure on attempt 1 -> cache clear + sleep + --fix-missing success on attempt 2, then persistent failure
+    apt_state: dict[str, Any] = {"update_failures_remaining": 1, "calls": []}
+    recorded_sleeps: list[float] = []
+
+    def fake_apt_subprocess_run(
+        cmd: list[str],
+        env: dict[str, str] | None = None,
+        check: bool = False,
+        text: bool = True,
+        capture_output: bool = False,
+    ) -> subprocess.CompletedProcess[str]:
+        """Simulate ``apt-get update`` and ``apt-get install`` with configurable transient failures.
+
+        @param cmd Command and argument vector passed to ``subprocess.run``.
+        @param env Environment dictionary passed to ``apt-get``.
+        @param check Ignored check flag.
+        @param text Ignored text flag.
+        @param capture_output Ignored capture flag.
+        @return Simulated ``subprocess.CompletedProcess[str]`` outcome.
+        """
+        del check, text, capture_output
+        assert env is not None
+        assert env.get("DEBIAN_FRONTEND") == "noninteractive"
+        assert env.get("NEEDRESTART_MODE") == "l"
+        apt_state["calls"].append(list(cmd))
+        if "update" in cmd and int(apt_state["update_failures_remaining"]) > 0:
+            apt_state["update_failures_remaining"] = (
+                int(apt_state["update_failures_remaining"]) - 1
+            )
+            return subprocess.CompletedProcess(list(cmd), 100, "", "403 Forbidden")
+        return subprocess.CompletedProcess(list(cmd), 0, "", "")
+
+    monkeypatch.setattr(subprocess, "run", fake_apt_subprocess_run)
+    monkeypatch.setattr(time, "sleep", recorded_sleeps.append)
+
+    ms_list.write_text(
+        "deb https://packages.microsoft.com/ubuntu/24.04/prod noble main\n",
+        encoding="utf-8",
+    )
+    (lists_dir / "stale_index").write_text("stale", encoding="utf-8")
+
+    # CLI run() Case 1: prunes microsoft-prod.list, survives 1 transient failure, succeeds on attempt 2
+    assert (
+        ci_linux_setup.run(
+            [
+                "apt-deps",
+                "--packages",
+                "clang",
+                "cmake",
+                "--sources-list",
+                str(primary_list),
+                "--sources-list-d",
+                str(dropin_d),
+                "--apt-lists-dir",
+                str(lists_dir),
+                "--retries",
+                "2",
+                "--retry-delay-sec",
+                "0.5",
+            ]
+        )
+        == 0
+    )
+    assert not ms_list.exists()
+    assert not (lists_dir / "stale_index").exists()
+    assert recorded_sleeps == [0.5]
+    assert "--fix-missing" in apt_state["calls"][-1]
+
+    # CLI run() Case 2: --no-prune-third-party branch (0 pruned files output branch)
+    assert (
+        ci_linux_setup.run(
+            [
+                "apt-deps",
+                "--packages",
+                "ninja-build",
+                "--sources-list",
+                str(primary_list),
+                "--sources-list-d",
+                str(dropin_d),
+                "--apt-lists-dir",
+                str(lists_dir),
+                "--no-prune-third-party",
+            ]
+        )
+        == 0
+    )
+
+    # CLI run() Case 3: exhausted retries -> returns exit code 1
+    apt_state["update_failures_remaining"] = 5
+    assert (
+        ci_linux_setup.run(
+            [
+                "apt-deps",
+                "--packages",
+                "clang",
+                "--sources-list",
+                str(primary_list),
+                "--sources-list-d",
+                str(dropin_d),
+                "--apt-lists-dir",
+                str(lists_dir),
+                "--retries",
+                "2",
+                "--retry-delay-sec",
+                "0.0",
+            ]
+        )
+        == 1
+    )
+
+
 def test_cli_entrypoints_dunder_main(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Execute ``main()`` and ``__name__ == '__main__'`` across all five CLI scripts.
+    """Execute ``main()`` and ``__name__ == '__main__'`` across all six CLI scripts.
 
     @param tmp_path Pytest temporary directory fixture.
     @param monkeypatch Pytest monkeypatch fixture.
@@ -1365,29 +1694,45 @@ def test_cli_entrypoints_dunder_main(
     src_repo = tmp_path / "src_repo"
     src_repo.mkdir()
     (src_repo / "README.md").write_text("# hi\n", encoding="utf-8")
+    apt_root = tmp_path / "apt_main"
+    apt_root.mkdir()
 
     real_subprocess_run = subprocess.run
 
-    def run_with_fake_brew(
+    def run_with_fake_pkg_mgrs(
         cmd: list[str], **kw: Any
     ) -> subprocess.CompletedProcess[Any]:
-        """Intercept ``brew`` invocations across POSIX and Windows while forwarding other tools.
+        """Intercept ``brew`` and ``apt-get`` invocations across OSes while forwarding other tools.
 
         @param cmd Command vector passed to ``subprocess.run``.
         @param kw Forwarded ``subprocess.run`` keyword arguments.
-        @return Simulated ``brew`` result or real ``subprocess.run`` result.
+        @return Simulated package-manager result or real ``subprocess.run`` result.
         """
-        if cmd and Path(cmd[0]).stem.lower() == "brew":
+        if cmd and Path(cmd[0]).stem.lower() in {"brew", "apt-get"}:
             return subprocess.CompletedProcess(list(cmd), 0, "cmake\n", "")
         return real_subprocess_run(cmd, **kw)
 
-    monkeypatch.setattr(subprocess, "run", run_with_fake_brew)
+    monkeypatch.setattr(subprocess, "run", run_with_fake_pkg_mgrs)
 
     # Pre-populate sys.path and verify branch when _REPO_ROOT is absent from sys.path
     repo_root = Path(__file__).resolve().parent.parent.parent
     script_targets: list[tuple[Path, list[str]]] = [
         (repo_root / "scripts" / "check_python_docs.py", [str(ok_py)]),
         (repo_root / "scripts" / "check_enum_returns_clang.py", [str(ok_c)]),
+        (
+            repo_root / "scripts" / "ci_linux_setup.py",
+            [
+                "apt-deps",
+                "--packages",
+                "cmake",
+                "--sources-list",
+                str(apt_root / "sources.list"),
+                "--sources-list-d",
+                str(apt_root / "sources.list.d"),
+                "--apt-lists-dir",
+                str(apt_root / "lists"),
+            ],
+        ),
         (
             repo_root / "scripts" / "ci_macos_setup.py",
             ["brew-deps", "--packages", "cmake"],

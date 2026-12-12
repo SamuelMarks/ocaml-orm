@@ -40,6 +40,7 @@ ocaml-orm-check-python-docs = "scripts.check_python_docs:main"
 ocaml-orm-check-enum-returns = "scripts.check_enum_returns_clang:main"
 ocaml-orm-undercovered = "scripts.generate_undercovered:main"
 ocaml-orm-package-release = "scripts.package_release:main"
+ocaml-orm-ci-linux-setup = "scripts.ci_linux_setup:main"
 ocaml-orm-ci-macos-setup = "scripts.ci_macos_setup:main"
 
 [tool.hatch.build.targets.wheel]
